@@ -12,7 +12,8 @@ import TimedPhase from '../components/TimedPhase.jsx';
 import { warmupPlan, stretchPlan, planSecs } from '../data/conditioning.js';
 import { beep, buzz, fanfare, notify, keepAwake, unlockAudio } from '../lib/feedback.js';
 import { ExerciseModelMini, ExerciseNotes } from '../components/ExerciseModel.jsx';
-import { Ring, Stepper, Sheet, confetti, toast } from '../components/ui.jsx';
+import { Ring, Stepper, Sheet, Meter, confetti, toast } from '../components/ui.jsx';
+import { ChevronDown, Timer, Plus, Check, X, Trophy, Trash2, Info, PersonStanding, Target } from 'lucide-react';
 import { MUSCLES } from '../data/exercises.js';
 
 const PR_LABEL = { weight: 'Weight PR', reps: 'Rep PR', e1rm: 'Strength PR' };
@@ -56,7 +57,7 @@ export default function Workout({ onMinimize, onDone }) {
     const t = setTimeout(() => {
       if (document.hidden) {
         const en = getState().active?.entries[getState().active.cur.e];
-        notify('Rest over. Get under it 💥', en ? getState().exercises[en.exId].name : 'Next set', 'rest');
+        notify('Rest over. Get under it.', en ? getState().exercises[en.exId].name : 'Next set', 'rest');
       }
     }, Math.max(0, ms));
     return () => clearTimeout(t);
@@ -106,19 +107,19 @@ export default function Workout({ onMinimize, onDone }) {
   return (
     <div className="workout">
       <header className="w-top">
-        <button className="icon-btn" onClick={onMinimize} aria-label="Minimize">⌄</button>
-        <div className="w-clocks">
+        <button className="icon-btn" onClick={onMinimize} aria-label="Minimize"><ChevronDown size={22} /></button>
+        <div className="grow">
           <div className="w-title">{a.title}</div>
-          <div className="row gap small">
-            <span className="mono">⏱ {fmtClock(elapsed)}</span>
-            <span className={'mono time-left' + (left < 0 ? ' over' : left < 10 * 60000 ? ' warn' : '')}>
-              {left >= 0 ? `${fmtClock(left)} left` : `${fmtClock(left)} over`}
+          <div className="w-clock">
+            <span className="row gap-sm"><Timer size={14} />{fmtClock(elapsed)}</span>
+            <span className={'left' + (left < 0 ? ' over' : left < 10 * 60000 ? ' warn' : '')}>
+              {left >= 0 ? `${fmtClock(left)} LEFT` : `${fmtClock(left)} OVER`}
             </span>
           </div>
         </div>
         <button className="btn primary sm" onClick={() => setConfirmEnd(true)}>Finish</button>
       </header>
-      <div className="w-progress"><i style={{ width: (totals.done / Math.max(1, totals.all)) * 100 + '%' }} /></div>
+      <Meter pct={totals.done / Math.max(1, totals.all)} thin />
 
       {phase === 'lift' && <div className="ex-strip">
         {a.entries.map((en, i) => {
@@ -128,11 +129,11 @@ export default function Workout({ onMinimize, onDone }) {
             <button key={i} className={'ex-pill' + (i === e ? ' on' : '') + (d === en.sets.length && d ? ' done' : '')}
               onClick={() => setCursor(i, Math.max(0, en.sets.findIndex((y) => !y.done)))}>
               <span>{x?.name}</span>
-              <small>{d}/{en.sets.length}</small>
+              <small>{String(i + 1).padStart(2, '0')}  {d}/{en.sets.length}</small>
             </button>
           );
         })}
-        <button className="ex-pill add" onClick={() => setAddOpen(true)}>＋ Exercise</button>
+        <button className="ex-pill add" onClick={() => setAddOpen(true)} aria-label="Add exercise"><Plus size={20} /></button>
       </div>}
 
       {phase === 'warmup' ? (
@@ -141,24 +142,26 @@ export default function Workout({ onMinimize, onDone }) {
         <Cooldown a={a} exercises={st.exercises} onFinish={finish} />
       ) : resting ? (
         <div className="rest">
-          <div className="eyebrow">Rest · {HYPE[(a.cur.e + a.cur.s) % HYPE.length]}</div>
-          <Ring pct={restLeft / (a.restTotal * 1000)} size={230} stroke={14} color={restLeft < 10000 ? 'var(--hot)' : 'var(--accent)'}>
-            <div className={'rest-time mono' + (restLeft < 4000 ? ' pulse' : '')}>{fmtClock(restLeft + 999)}</div>
-          </Ring>
-          <div className="row gap">
-            <button className="btn ghost" onClick={() => adjustRest(-15)}>−15s</button>
+          <div className="label accent">Rest / {HYPE[(a.cur.e + a.cur.s) % HYPE.length]}</div>
+          <div className="rest-ring">
+            <Ring pct={restLeft / (a.restTotal * 1000)} size={250} stroke={4} color={restLeft < 10000 ? 'var(--c-danger)' : 'var(--c-accent)'}>
+              <div className={'timer' + (restLeft < 4000 ? ' pulse' : '')}>{fmtClock(restLeft + 999)}</div>
+            </Ring>
+          </div>
+          <div className="adjust">
+            <button className="btn" onClick={() => adjustRest(-15)}>-15s</button>
             <button className="btn primary" onClick={skipRest}>Skip rest</button>
-            <button className="btn ghost" onClick={() => adjustRest(15)}>+15s</button>
+            <button className="btn" onClick={() => adjustRest(15)}>+15s</button>
           </div>
           {nextEx && (
-            <div className="card up-next">
+            <div className="panel">
               <div className="row gap">
                 <ExerciseModelMini ex={nextEx} />
                 <div className="grow">
-                  <div className="eyebrow">{isNewExercise ? 'Next exercise' : 'Up next'}</div>
-                  <b>{nextEx.name}</b>
-                  <div className="muted small">Set {a.cur.s + 1} of {a.entries[a.cur.e].sets.length} · target {a.entries[a.cur.e].sets[a.cur.s].w || 'BW'} × {a.entries[a.cur.e].sets[a.cur.s].r}</div>
-                  {isNewExercise && <div className="small hot-txt">Set up the bench now ⚙️</div>}
+                  <div className="label">{isNewExercise ? 'Next exercise' : 'Up next'}</div>
+                  <div className="h3" style={{ margin: '6px 0' }}>{nextEx.name}</div>
+                  <div className="small muted">Set {a.cur.s + 1} of {a.entries[a.cur.e].sets.length}  <span className="metric" style={{ color: 'var(--c-text)' }}>{a.entries[a.cur.e].sets[a.cur.s].w || 'BW'} x {a.entries[a.cur.e].sets[a.cur.s].r}</span></div>
+                  {isNewExercise && <div className="label accent" style={{ marginTop: 6 }}>Set up the station now</div>}
                 </div>
               </div>
             </div>
@@ -166,51 +169,65 @@ export default function Workout({ onMinimize, onDone }) {
         </div>
       ) : a.allDone || !set ? (
         <div className="all-done">
-          <div className="big-emoji">🏁</div>
-          <h2 className="h2">Every set done.</h2>
-          <p className="muted">{totals.done} sets in {fmtClock(elapsed)}. Bank it.</p>
+          <div className="label accent">Session complete</div>
+          <div className="done-mark">Every set<br />done.</div>
+          <div className="stats3">
+            <div><span className="metric">{totals.done}</span><span className="label">Sets</span></div>
+            <div><span className="metric">{fmtClock(elapsed)}</span><span className="label">Time</span></div>
+            <div><span className="metric">{a.entries.length}</span><span className="label">Lifts</span></div>
+          </div>
           {stretchOn ? (
             <>
-              <button className="btn primary block xl" onClick={goStretch}>🧘 Start 5-min stretch</button>
-              <button className="btn ghost block" onClick={finish}>Skip stretch & finish</button>
+              <button className="btn primary block xl" onClick={goStretch}><PersonStanding size={20} /> Start 5-min stretch</button>
+              <button className="btn block" onClick={finish}>Skip stretch and finish</button>
             </>
-          ) : <button className="btn primary block xl" onClick={finish}>Finish & collect XP</button>}
-          <button className="link" onClick={() => setAddOpen(true)}>Add a finisher</button>
+          ) : <button className="btn primary block xl" onClick={finish}>Finish and collect XP</button>}
+          <button className="btn quiet block" onClick={() => setAddOpen(true)}><Plus size={16} /> Add a finisher</button>
         </div>
       ) : (
         <div className="focus">
           <div className="focus-head">
             <div className="grow">
-              <div className="eyebrow">Exercise {e + 1}/{a.entries.length} · Set {s + 1}/{entry.sets.length}</div>
-              <h2 className="h2">{ex.name}</h2>
-              <div className="chips">
-                {ex.primary.map((m) => <span key={m} className="chip hot">{MUSCLES[m]}</span>)}
-                {ex.secondary.slice(0, 2).map((m) => <span key={m} className="chip">{MUSCLES[m]}</span>)}
+              <div className="label">Exercise {String(e + 1).padStart(2, '0')} / {String(a.entries.length).padStart(2, '0')}</div>
+              <h2 className="h2 ex-title">{ex.name}</h2>
+              <div className="tags">
+                {ex.primary.map((m) => <span key={m} className="tag accent">{MUSCLES[m]}</span>)}
+                {ex.secondary.slice(0, 2).map((m) => <span key={m} className="tag">{MUSCLES[m]}</span>)}
               </div>
-              <button className="link small" onClick={() => setNotesOpen(true)}>Form cues & notes</button>
             </div>
             <ExerciseModelMini ex={ex} />
           </div>
 
+          <div className="setsq" role="list" aria-label="Sets">
+            {entry.sets.map((x, j) => (
+              <button key={j} role="listitem" className={'sq' + (x.done ? ' done' : j === s ? ' on' : '') + (x.pr?.length ? ' pr' : '')}
+                onClick={() => (x.done ? uncompleteSet(e, j) : setCursor(e, j))} aria-label={`Set ${j + 1}${x.done ? ' done' : ''}`}>
+                {x.done ? <Check size={18} /> : j + 1}
+              </button>
+            ))}
+            <button className="sq" onClick={() => addSet(e)} aria-label="Add set"><Plus size={18} /></button>
+          </div>
+
           {sg && sg.mode !== 'add_reps' && (
             <div className={'coach ' + sg.mode}>
-              <b>{sg.mode === 'overload' ? '⚡ ' : sg.mode === 'add_weight' ? '⬆️ ' : '👋 '}{sg.headline}</b>
-              {sg.tip && <div className="small">{sg.tip}</div>}
+              <span className="label accent">{sg.mode === 'overload' ? 'Overload mode' : sg.mode === 'add_weight' ? 'Go heavier' : 'First session'}</span>
+              <b>{sg.headline}</b>
+              {sg.tip && <div className="small muted">{sg.tip}</div>}
             </div>
           )}
 
-          <div className="target-row">
-            <div className="ghost-box">
-              <small>Last time</small>
-              <b>{ghost ? `${ghost.w || 'BW'} × ${ghost.r}` : '—'}</b>
+          <div className="compare-row">
+            <div>
+              <span className="label">Last time</span>
+              <span className="metric">{ghost ? `${ghost.w || 'BW'} x ${ghost.r}` : '--'}</span>
             </div>
-            <div className="ghost-box beat">
-              <small>Beat it</small>
-              <b>{sg?.targets?.[s] ? `${sg.targets[s].w || 'BW'} × ${sg.targets[s].r}` : '—'}</b>
+            <div className="beat">
+              <span className="label">Beat it</span>
+              <span className="metric">{sg?.targets?.[s] ? `${sg.targets[s].w || 'BW'} x ${sg.targets[s].r}` : '--'}</span>
             </div>
           </div>
 
-          <div className="steppers">
+          <div className="numfields">
             {ex.equipment !== 'bodyweight' && (
               <Stepper label="Weight" unit="kg" step={2.5} value={set.w} onChange={(v) => {
                 const max = st.settings.machineMax;
@@ -221,48 +238,53 @@ export default function Workout({ onMinimize, onDone }) {
             <Stepper label="Reps" step={1} value={set.r} onChange={(v) => updateSet(e, s, { r: v })} />
           </div>
 
-          <button className="btn check xl block" onClick={check}>✓ Done · start rest {restFor(st, entry.exId)}s</button>
+          <button className="btn primary xl block split" onClick={check}>
+            <span>Log set {s + 1}</span><span className="metric" style={{ fontSize: 15 }}>REST {restFor(st, entry.exId)}S</span>
+          </button>
 
-          <div className="set-list">
+          <div className="set-table">
             {entry.sets.map((x, j) => (
-              <div key={j} className={'set-row' + (j === s ? ' on' : '') + (x.done ? ' done' : '')}>
-                <button className="set-n" onClick={() => (x.done ? uncompleteSet(e, j) : setCursor(e, j))}>{x.done ? '✓' : j + 1}</button>
-                <button className="grow set-val" onClick={() => setCursor(e, j)}>
-                  <b>{x.w === '' ? '?' : x.w || 'BW'}</b> × <b>{x.r}</b>
-                  {x.pr?.length > 0 && <span className="pr-badge">🏆 {PR_LABEL[x.pr[0]]}</span>}
+              <div key={j} className={'set-line' + (x.done ? ' done' : '')}>
+                <span className={'sq' + (x.done ? ' done' : j === s ? ' on' : '')}>{x.done ? <Check size={16} /> : j + 1}</span>
+                <button className="set-val" onClick={() => setCursor(e, j)}>
+                  <span>{x.w === '' ? '?' : x.w || 'BW'}</span><span className="x">x</span><span>{x.r}</span>
+                  {x.pr?.length > 0 && <span className="pr-tag">{PR_LABEL[x.pr[0]]}</span>}
                 </button>
-                {!x.done && entry.sets.length > 1 && <button className="icon-btn sm" onClick={() => removeSet(e, j)} aria-label="Remove set">✕</button>}
+                {!x.done && entry.sets.length > 1
+                  ? <button className="icon-btn ghost" onClick={() => removeSet(e, j)} aria-label="Remove set"><X size={18} /></button>
+                  : <span />}
               </div>
             ))}
-            <div className="row between">
-              <button className="link" onClick={() => addSet(e)}>＋ Add set</button>
-              <button className="link" onClick={() => startRest(restFor(st, entry.exId))}>⏲ Start rest timer</button>
-            </div>
+          </div>
+          <div className="row between">
+            <button className="link" onClick={() => setNotesOpen(true)}><Info size={14} /> Form cues</button>
+            <button className="link" onClick={() => startRest(restFor(st, entry.exId))}><Timer size={14} /> Start rest</button>
           </div>
         </div>
       )}
 
       {prFlash && (
         <div className="pr-flash">
-          <div className="pr-trophy">🏆</div>
-          <div className="pr-label">{prFlash.label}!</div>
-          <div className="pr-sub">{prFlash.name} · {prFlash.w || 'BW'} × {prFlash.r}</div>
-          <div className="pr-xp">+50 XP</div>
+          <Trophy size={40} color="var(--c-accent)" />
+          <div className="pr-big">{prFlash.label}</div>
+          <div className="label">{prFlash.name}</div>
+          <div className="metric">{prFlash.w || 'BW'} x {prFlash.r}</div>
+          <div className="label accent">+50 XP</div>
         </div>
       )}
 
       {notesOpen && ex && (
         <Sheet title={ex.name} onClose={() => setNotesOpen(false)}>
           <ExerciseNotes ex={ex} />
-          {!ex.cues.length && !ex.note && <p className="muted">No notes yet. Add cues in the Plan tab.</p>}
+          {!ex.cues.length && !ex.note && <p className="muted">No notes yet. Add cues in the Split tab.</p>}
         </Sheet>
       )}
       {addOpen && (
         <Sheet title="Add exercise" onClose={() => setAddOpen(false)}>
-          <div className="pick-list">
+          <div>
             {Object.values(st.exercises).map((x) => (
               <button key={x.id} className="pick" onClick={() => { addExercise(x.id); setAddOpen(false); setCursor(a.entries.length, 0); }}>
-                <b>{x.name}</b><span className="muted small">{x.primary.map((m) => MUSCLES[m]).join(', ')}</span>
+                <span className="strong">{x.name}</span><span className="label">{x.primary.map((m) => MUSCLES[m]).join(' / ')}</span>
               </button>
             ))}
           </div>
@@ -271,9 +293,9 @@ export default function Workout({ onMinimize, onDone }) {
       {confirmEnd && (
         <Sheet title="End workout?" onClose={() => setConfirmEnd(false)}>
           <p className="muted">{totals.done} of {totals.all} sets done. Unfinished sets are dropped.</p>
-          {stretchOn && phase === 'lift' && <button className="btn primary block" onClick={() => { setConfirmEnd(false); goStretch(); }}>🧘 Stretch, then finish</button>}
-          <button className={'btn block ' + (stretchOn && phase === 'lift' ? 'ghost' : 'primary')} onClick={() => { setConfirmEnd(false); finish(); }}>Finish & save now</button>
-          <button className="btn danger block" onClick={() => { if (confirm('Discard this whole workout?')) { discardWorkout(); onDone(); } }}>Discard workout</button>
+          {stretchOn && phase === 'lift' && <button className="btn primary block" onClick={() => { setConfirmEnd(false); goStretch(); }}><PersonStanding size={18} /> Stretch, then finish</button>}
+          <button className={'btn block ' + (stretchOn && phase === 'lift' ? '' : 'primary')} onClick={() => { setConfirmEnd(false); finish(); }}>Finish and save now</button>
+          <button className="btn danger block" onClick={() => { if (confirm('Discard this whole workout?')) { discardWorkout(); onDone(); } }}><Trash2 size={18} /> Discard workout</button>
         </Sheet>
       )}
     </div>
@@ -300,34 +322,33 @@ function Summary({ data, onClose }) {
   }
   return (
     <div className="workout summary">
-      <div className="big-emoji">{prs.length ? '🏆' : '💪'}</div>
-      <h1 className="h1">{prs.length ? `${prs.length} new PR${prs.length > 1 ? 's' : ''}!` : 'Workout banked.'}</h1>
-      <p className="muted">{session.title}</p>
+      <div className="label accent" style={{ marginTop: 'var(--s-5)' }}>{session.title}</div>
+      <h1 className="h1" style={{ fontSize: 64, lineHeight: .9 }}>{prs.length ? `${prs.length} new PR${prs.length > 1 ? 's' : ''}` : 'Workout banked'}</h1>
       <div className="stats3">
-        <div><b>{Math.round((session.end - session.start) / 60000)}</b><small>min</small></div>
-        <div><b>{t.sets}</b><small>sets</small></div>
-        <div><b>{Math.round(t.volume).toLocaleString()}</b><small>kg moved</small></div>
+        <div><span className="metric">{Math.round((session.end - session.start) / 60000)}</span><span className="label">Min</span></div>
+        <div><span className="metric">{t.sets}</span><span className="label">Sets</span></div>
+        <div><span className="metric">{Math.round(t.volume).toLocaleString()}</span><span className="label">Kg moved</span></div>
       </div>
-      <div className="card">
-        <div className="row between"><b>+{session.xp} XP</b><span className="muted">Level {after.level} · {after.title}</span></div>
-        <div className="xpbar"><i style={{ width: shown * 100 + '%' }} /></div>
-        {after.level > before.level && <div className="levelup">⬆️ LEVEL UP → {after.level}</div>}
+      <div className="panel">
+        <div className="panel-head"><span className="metric accent" style={{ fontSize: 28 }}>+{session.xp} XP</span><span className="label">Level {after.level} / {after.title}</span></div>
+        <Meter pct={shown} />
+        {after.level > before.level && <div className="levelup">Level up / {after.level}</div>}
       </div>
-      {(session.warmup || session.cooldown) && (
-        <div className="card row gap">
-          {session.warmup?.rounds > 0 && <span className="chip hot">🥊 {session.warmup.rounds} bag round{session.warmup.rounds > 1 ? 's' : ''} · +{session.warmup.rounds * 15} XP</span>}
-          {session.cooldown?.complete && <span className="chip on">🧘 Stretch done · +40 XP</span>}
+      {(session.warmup?.rounds > 0 || session.cooldown?.complete) && (
+        <div className="panel">
+          {session.warmup?.rounds > 0 && <div className="panel-head"><span className="row gap-sm"><Target size={16} color="var(--c-accent)" />{session.warmup.rounds} bag round{session.warmup.rounds > 1 ? 's' : ''}</span><span className="metric accent">+{session.warmup.rounds * 15}</span></div>}
+          {session.cooldown?.complete && <div className="panel-head"><span className="row gap-sm"><PersonStanding size={16} color="var(--c-accent)" />Stretch complete</span><span className="metric accent">+40</span></div>}
         </div>
       )}
       {prs.length > 0 && (
-        <div className="card">
-          <b>Records</b>
-          {prs.map((p, i) => <div key={i} className="row between small"><span>{p.name}</span><span className="hot-txt">{p.w || 'BW'} × {p.r} · {PR_LABEL[p.pr[0]]}</span></div>)}
+        <div className="panel">
+          <div className="label">Records</div>
+          {prs.map((p, i) => <div key={i} className="panel-head small"><span>{p.name}</span><span className="metric accent">{p.w || 'BW'} x {p.r}</span></div>)}
         </div>
       )}
       {unlocked.length > 0 && (
-        <div className="card coach overload">
-          <b>⚡ Overload level up</b>
+        <div className="coach overload">
+          <span className="label accent">Overload level up</span>
           <div className="small">You maxed out: {unlocked.join(', ')}. Next session unlocks a harder technique since the machine can't go heavier.</div>
         </div>
       )}
@@ -348,20 +369,20 @@ function Warmup({ a, settings }) {
     <TimedPhase
       segs={segs}
       timer={a.timer}
-      eyebrow="🥊 Muay Thai bag warm-up"
-      skipLabel="Skip to lifting →"
-      onComplete={(ps) => { endWarmup(result(ps)); toast('Warm-up done. Now lift. 💪', 'good'); }}
+      eyebrow="Muay Thai bag warm-up"
+      skipLabel="Skip to lifting"
+      onComplete={(ps) => { endWarmup(result(ps)); toast('Warm-up done. Now lift.', 'good'); }}
       onSkip={(ps) => endWarmup(result(ps))}
       visual={(ps) => ps.seg.kind === 'rest' ? (
-        <div className="call-card rest"><b>Breathe.</b><span className="muted small">Shake out the arms, bounce on your toes.</span></div>
+        <div className="call-panel"><div><div className="call">Breathe</div><span className="muted small">Shake out the arms, bounce on your toes.</span></div></div>
       ) : (
-        <div className="call-card">
+        <div className="call-panel">
           <ExerciseModelMini ex={BAG_EX(ps.call?.type || 'punch', ps.call?.call)} />
           <div className="grow">
-            <div className="eyebrow">Call</div>
+            <div className="label accent">Call</div>
             <div className="call">{ps.call?.call}</div>
             <div className="muted small">{ps.call?.tip}</div>
-            {ps.nextCall && <div className="small" style={{ marginTop: 4 }}>Next in {Math.ceil(ps.nextCall.at - ps.t)}s: <b>{ps.nextCall.call}</b></div>}
+            {ps.nextCall && <div className="small" style={{ marginTop: 6 }}><span className="label">Next in <span className="metric">{Math.ceil(ps.nextCall.at - ps.t)}s</span></span> {ps.nextCall.call}</div>}
           </div>
         </div>
       )}
@@ -376,14 +397,14 @@ function Cooldown({ a, exercises, onFinish }) {
     <TimedPhase
       segs={segs}
       timer={a.timer}
-      eyebrow={`🧘 Cool-down stretch · ${Math.round(planSecs(segs) / 60)} min`}
+      eyebrow={`Cool-down stretch / ${Math.round(planSecs(segs) / 60)} min`}
       calm
       skipLabel="End stretch & finish"
       onComplete={(ps) => done(ps, true)}
       onSkip={(ps) => done(ps, ps.el >= planSecs(segs) * 0.8)}
       visual={(ps) => (
-        <div className="call-card">
-          <div className="stretch-emoji">{ps.seg.stretch.emoji}</div>
+        <div className="call-panel">
+          <div className="step-no">{String(segs.filter((x, i) => i <= ps.idx && (i === 0 || x.stretch !== segs[i - 1].stretch)).length).padStart(2, '0')}</div>
           <div className="grow">
             <div className="call">{ps.seg.stretch.name}</div>
             <div className="muted small">{ps.seg.stretch.cue}</div>

@@ -1,3 +1,5 @@
+import { COLOR } from '../design/tokens.js';
+
 // Stylised front/back body map. `values` = { muscleId: number }. Highest value glows hottest.
 const E = (m, cx, cy, rx, ry, rot = 0) => ({ m, el: 'e', cx, cy, rx, ry, rot });
 const P = (m, d) => ({ m, el: 'p', d });
@@ -33,7 +35,7 @@ const BACK = [
 
 function Silhouette() {
   return (
-    <g fill="#1c212b">
+    <g fill={COLOR.raised}>
       <circle cx="60" cy="20" r="12" />
       <rect x="55" y="30" width="10" height="10" rx="3" />
       <path d="M38 44 Q60 36 82 44 L80 118 Q60 128 40 118 Z" />
@@ -48,16 +50,16 @@ function Shapes({ list, color }) {
   return list.map((sh, i) => {
     const fill = color(sh.m);
     if (sh.el === 'e') return <ellipse key={i} cx={sh.cx} cy={sh.cy} rx={sh.rx} ry={sh.ry} transform={`rotate(${sh.rot} ${sh.cx} ${sh.cy})`} fill={fill} />;
-    if (sh.el === 'r') return <rect key={i} x={sh.x} y={sh.y} width={sh.w} height={sh.h} rx="2.5" fill={fill} />;
+    if (sh.el === 'r') return <rect key={i} x={sh.x} y={sh.y} width={sh.w} height={sh.h} rx="1" fill={fill} />;
     return <path key={i} d={sh.d} fill={fill} />;
   });
 }
 
 const lerp = (a, b, t) => Math.round(a + (b - a) * t);
 function heat(t) {
-  // grey -> teal -> orange -> hot pink
-  if (t <= 0) return '#2b313d';
-  const stops = [[43, 49, 61], [62, 224, 197], [255, 122, 69], [255, 61, 127]];
+  // monochrome steel -> volt
+  if (t <= 0) return COLOR.steel;
+  const stops = [[48, 48, 48], [110, 130, 40], [212, 255, 63]];
   const x = Math.min(t, 1) * (stops.length - 1);
   const i = Math.min(Math.floor(x), stops.length - 2);
   const f = x - i;
@@ -77,7 +79,7 @@ export default function MuscleMap({ values = {}, max, size = 120, labels = false
         <Silhouette />
         <Shapes list={BACK} color={color} />
       </svg>
-      {labels && <div className="mm-labels"><span>Front</span><span>Back</span></div>}
+      {labels && <div className="mm-labels"><span className="label">Front</span><span className="label">Back</span></div>}
     </div>
   );
 }

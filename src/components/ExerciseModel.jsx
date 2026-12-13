@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { X, Maximize2, Play } from 'lucide-react';
 import { MUSCLES } from '../data/exercises.js';
 
 let modPromise;
@@ -42,7 +43,7 @@ export function ExerciseModelMini({ ex }) {
     <>
       <button className="model-mini" onClick={() => setOpen(true)} aria-label="Expand 3D demo">
         <Canvas3D ex={ex} className="model-canvas" />
-        <span className="model-expand">⤢ 3D</span>
+        <span className="model-expand"><Maximize2 size={14} /></span>
       </button>
       {open && <ExerciseModelFull ex={ex} onClose={() => setOpen(false)} />}
     </>
@@ -54,12 +55,12 @@ export function ExerciseModelFull({ ex, onClose }) {
   return createPortal(
     <div className="sheet-backdrop" onClick={onClose}>
       <div className="model-full" onClick={(e) => e.stopPropagation()}>
-        <div className="row between">
+        <div className="row between gap">
           <div>
-            <div className="eyebrow">3D demo · drag to rotate</div>
-            <h2 className="h2">{ex.name}</h2>
+            <div className="label">3D demo · drag to rotate</div>
+            <h2 className="h2" style={{ marginTop: 6 }}>{ex.name}</h2>
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close">✕</button>
+          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button>
         </div>
         <div className="model-stage">
           <Canvas3D ex={ex} interactive speed={speed} className="model-canvas" />
@@ -69,9 +70,9 @@ export function ExerciseModelFull({ ex, onClose }) {
             <button key={s} className={speed === s ? 'on' : ''} onClick={() => setSpeed(s)}>{s}x</button>
           ))}
         </div>
-        <div className="chips">
-          {ex.primary.map((m) => <span key={m} className="chip hot">{MUSCLES[m]}</span>)}
-          {ex.secondary.map((m) => <span key={m} className="chip">{MUSCLES[m]}</span>)}
+        <div className="tags">
+          {ex.primary.map((m) => <span key={m} className="tag accent">{MUSCLES[m]}</span>)}
+          {ex.secondary.map((m) => <span key={m} className="tag">{MUSCLES[m]}</span>)}
         </div>
         <ExerciseNotes ex={ex} />
       </div>
@@ -87,17 +88,17 @@ export function ExerciseNotes({ ex }) {
       {ex.note && <div className="muted">{ex.note}</div>}
       {ex.cues.length > 0 && (
         <>
-          <div className="eyebrow">Focus</div>
+          <div className="label">Focus</div>
           <ul>{ex.cues.map((c, i) => <li key={i}>{c}</li>)}</ul>
         </>
       )}
       {ex.avoid.length > 0 && (
         <>
-          <div className="eyebrow warn">Avoid</div>
+          <div className="label danger">Avoid</div>
           <ul>{ex.avoid.map((c, i) => <li key={i}>{c}</li>)}</ul>
         </>
       )}
-      {ex.link && <a href={ex.link} target="_blank" rel="noreferrer" className="link">▶ Watch reference video</a>}
+      {ex.link && <a href={ex.link} target="_blank" rel="noreferrer" className="link"><Play size={14} /> Watch reference video</a>}
     </div>
   );
 }

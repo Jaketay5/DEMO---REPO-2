@@ -12,12 +12,13 @@ import Progress from './screens/Progress.jsx';
 import Me from './screens/Me.jsx';
 import PhotoCheckin from './components/PhotoCheckin.jsx';
 import { Toaster, Confetti, toast, confetti } from './components/ui.jsx';
+import { Zap, LayoutList, TrendingUp, User, ChevronUp } from 'lucide-react';
 
 const TABS = [
-  ['today', 'Today', '⚡'],
-  ['plan', 'Split', '🗂️'],
-  ['progress', 'Progress', '📈'],
-  ['me', 'You', '🏅'],
+  ['today', 'Today', Zap],
+  ['plan', 'Split', LayoutList],
+  ['progress', 'Progress', TrendingUp],
+  ['me', 'You', User],
 ];
 
 export default function App() {
@@ -35,15 +36,15 @@ export default function App() {
     if (!s.photos.some((p) => p.weekKey === wk) && s.seen.photoPromptWeek !== wk && !s.active) {
       setPhotoPrompt(true);
       setState((x) => ({ ...x, seen: { ...x.seen, photoPromptWeek: wk } }));
-      notify('📸 New week, new photo', `Week ${isoWeekNumber()} check-in is open.`, 'photo');
+      notify('New week, new photo', `Week ${isoWeekNumber()} check-in is open.`, 'photo');
     }
     // Plateau alerts: notify once per exercise per week
     const stalls = allStalls(s);
     const fresh = stalls.filter((x) => s.seen.stallNotified[x.exId] !== wk);
     if (fresh.length) {
       const names = fresh.map((x) => s.exercises[x.exId].name);
-      toast(`⚠️ Plateau: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`, 'bad');
-      notify('You are stalling 😤', `${names.join(', ')}: no progress lately. Open the app for the fix.`, 'stall');
+      toast(`Plateau: ${names.slice(0, 2).join(', ')}${names.length > 2 ? ` +${names.length - 2}` : ''}`, 'bad');
+      notify('You are stalling', `${names.join(', ')}: no progress lately. Open the app for the fix.`, 'stall');
       setState((x) => ({ ...x, seen: { ...x.seen, stallNotified: { ...x.seen.stallNotified, ...Object.fromEntries(fresh.map((f) => [f.exId, wk])) } } }));
     }
   }, []);
@@ -59,7 +60,7 @@ export default function App() {
     if (fresh.length) {
       const all = achievements(st);
       if (!quiet) {
-        fresh.forEach((id, i) => setTimeout(() => { const a = all.find((x) => x.id === id); toast(`${a.icon} Badge unlocked: ${a.name}`, 'good'); confetti(50); }, 1200 + i * 900));
+        fresh.forEach((id, i) => setTimeout(() => { const a = all.find((x) => x.id === id); toast(`Badge unlocked: ${a.name}`, 'good'); confetti(50); }, 1200 + i * 900));
       }
       setState((x) => ({ ...x, seen: { ...x.seen, achievements: got } }));
     }
@@ -80,15 +81,15 @@ export default function App() {
 
       {a && !wOpen && (
         <button className="resume-bar" onClick={() => setWOpen(true)}>
-          <span>▲ {restLeft > 0 ? 'Resting' : 'Resume'} · {a.title}</span>
-          <span className="mono">{restLeft > 0 ? fmtClock(restLeft + 999) : fmtClock(now - a.start)}</span>
+          <span className="row gap-sm"><ChevronUp size={18} /> {restLeft > 0 ? 'Resting' : 'Resume'} / {a.title}</span>
+          <span className="metric">{restLeft > 0 ? fmtClock(restLeft + 999) : fmtClock(now - a.start)}</span>
         </button>
       )}
 
       <nav className="tabs">
-        {TABS.map(([k, label, icon]) => (
-          <button key={k} className={tab === k ? 'on' : ''} onClick={() => goto(k)}>
-            <span className="ti">{icon}</span><span>{label}</span>
+        {TABS.map(([k, label, Icon]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => goto(k)} aria-current={tab === k ? 'page' : undefined}>
+            <Icon size={22} strokeWidth={tab === k ? 2.2 : 1.8} /><span>{label}</span>
           </button>
         ))}
       </nav>

@@ -5,6 +5,7 @@ import { dayMuscles } from '../lib/stats.js';
 import MuscleMap from '../components/MuscleMap.jsx';
 import { Sheet, toast } from '../components/ui.jsx';
 import { ExerciseModelFull } from '../components/ExerciseModel.jsx';
+import { ChevronDown, Play, Pencil, Minus, Plus, ArrowUp, ArrowDown, X } from 'lucide-react';
 
 const COLORS = ['#3ee0c5', '#ff7a45', '#b18cff', '#ffd166', '#ff3d7f', '#5aa9ff'];
 
@@ -24,12 +25,15 @@ export default function Plan() {
     setOpen(d.id);
   };
 
+  const move = (d, i, dir) => updDay(d.id, (x) => { const items = [...x.items]; [items[i + dir], items[i]] = [items[i], items[i + dir]]; return { ...x, items }; });
+  const setSets = (d, i, delta) => updDay(d.id, (x) => ({ ...x, items: x.items.map((y, j) => (j === i ? { ...y, sets: Math.max(1, y.sets + delta) } : y)) }));
+
   return (
     <div className="screen">
       <header className="top">
         <div>
-          <div className="eyebrow">{st.plan.length}-day split · rotates automatically</div>
-          <h1 className="h1">Your split</h1>
+          <div className="label">{st.plan.length}-day split / rotates automatically</div>
+          <h1 className="h1" style={{ marginTop: 6 }}>Your split</h1>
         </div>
       </header>
 
@@ -37,67 +41,70 @@ export default function Plan() {
         const dm = dayMuscles(st, d);
         const isOpen = open === d.id;
         return (
-          <section key={d.id} className="card day-card" style={{ '--day': d.color }}>
-            <button className="day-head" onClick={() => setOpen(isOpen ? null : d.id)}>
-              <span className="day-code" style={{ background: d.color }}>{d.code}</span>
-              <div className="grow">
-                <b>{d.title}</b>
-                <div className="muted small">{d.tag} · {d.items.length} exercises · {d.items.reduce((a, i) => a + i.sets, 0)} sets</div>
+          <section key={d.id} className="panel">
+            <button className="day-head" onClick={() => setOpen(isOpen ? null : d.id)} aria-expanded={isOpen}>
+              <span className={'day-code' + (isOpen ? '' : ' off')}>{d.code}</span>
+              <div className="grow" style={{ textAlign: 'left' }}>
+                <div className="h3">{d.title}</div>
+                <div className="label" style={{ marginTop: 4 }}>{d.tag ? d.tag + ' / ' : ''}{d.items.length} exercises / {d.items.reduce((a, i) => a + i.sets, 0)} sets</div>
               </div>
               <MuscleMap values={dm} size={34} />
+              <ChevronDown size={20} color="var(--c-text-2)" style={{ transform: isOpen ? 'rotate(180deg)' : 'none' }} />
             </button>
             {isOpen && (
               <div className="day-body">
                 <div className="row gap">
-                  <label className="field grow"><span>Name</span>
+                  <label className="field grow"><span className="label">Name</span>
                     <input value={d.title} onChange={(e) => updDay(d.id, (x) => ({ ...x, title: e.target.value }))} /></label>
-                  <label className="field" style={{ width: 70 }}><span>Code</span>
+                  <label className="field" style={{ width: 80 }}><span className="label">Code</span>
                     <input value={d.code} onChange={(e) => updDay(d.id, (x) => ({ ...x, code: e.target.value.slice(0, 4) }))} /></label>
                 </div>
-                <label className="field"><span>Focus tag</span>
+                <label className="field"><span className="label">Focus tag</span>
                   <input value={d.tag} onChange={(e) => updDay(d.id, (x) => ({ ...x, tag: e.target.value }))} /></label>
-                <div className="chips">
+                <div className="tags">
                   {Object.entries(dm).sort((a, b) => b[1] - a[1]).map(([m, v]) => (
-                    <span key={m} className="chip">{MUSCLES[m]} <b>{v}</b></span>
+                    <span key={m} className="tag">{MUSCLES[m]} <b className="metric">{v}</b></span>
                   ))}
                 </div>
-                {d.items.map((it, i) => {
-                  const ex = st.exercises[it.exId];
-                  if (!ex) return null;
-                  return (
-                    <div key={i} className="plan-item">
-                      <button className="btn3d" onClick={() => setView3d(ex)}>▶<small>3D</small></button>
-                      <div className="grow">
-                        <button className="pi-name" onClick={() => setEditEx(ex)}>{ex.name} <span className="muted">✎</span></button>
-                        <div className="muted small">{ex.repMin}-{ex.repMax} reps · {ex.rest}s rest{ex.equipment === 'machine' ? ` · machine ≤${st.settings.machineMax}kg` : ''}</div>
-                        <div className="row gap sm-gap">
-                          <button className="mini" onClick={() => updDay(d.id, (x) => ({ ...x, items: x.items.map((y, j) => (j === i ? { ...y, sets: Math.max(1, y.sets - 1) } : y)) }))}>−</button>
-                          <b>{it.sets} sets</b>
-                          <button className="mini" onClick={() => updDay(d.id, (x) => ({ ...x, items: x.items.map((y, j) => (j === i ? { ...y, sets: y.sets + 1 } : y)) }))}>+</button>
+                <div>
+                  {d.items.map((it, i) => {
+                    const ex = st.exercises[it.exId];
+                    if (!ex) return null;
+                    return (
+                      <div key={i} className="plan-item">
+                        <button className="btn3d" onClick={() => setView3d(ex)} aria-label={`3D model of ${ex.name}`}><Play size={16} /><span>3D</span></button>
+                        <div className="grow">
+                          <button className="pi-name" onClick={() => setEditEx(ex)}>{ex.name} <Pencil size={14} color="var(--c-text-2)" /></button>
+                          <div className="small muted">{ex.repMin}-{ex.repMax} reps / {ex.rest}s rest{ex.equipment === 'machine' ? ` / machine max ${st.settings.machineMax} kg` : ''}</div>
+                          <div className="sets-ctl">
+                            <button className="icon-btn" aria-label="Fewer sets" onClick={() => setSets(d, i, -1)}><Minus size={16} /></button>
+                            <b>{it.sets} sets</b>
+                            <button className="icon-btn" aria-label="More sets" onClick={() => setSets(d, i, 1)}><Plus size={16} /></button>
+                          </div>
+                        </div>
+                        <div className="stack-ctl">
+                          <button className="icon-btn ghost" aria-label="Move up" disabled={i === 0} onClick={() => move(d, i, -1)}><ArrowUp size={16} /></button>
+                          <button className="icon-btn ghost" aria-label="Move down" disabled={i === d.items.length - 1} onClick={() => move(d, i, 1)}><ArrowDown size={16} /></button>
+                          <button className="icon-btn ghost danger" aria-label="Remove" onClick={() => updDay(d.id, (x) => ({ ...x, items: x.items.filter((_, j) => j !== i) }))}><X size={16} /></button>
                         </div>
                       </div>
-                      <div className="col">
-                        <button className="mini" disabled={i === 0} onClick={() => updDay(d.id, (x) => { const items = [...x.items]; [items[i - 1], items[i]] = [items[i], items[i - 1]]; return { ...x, items }; })}>↑</button>
-                        <button className="mini" disabled={i === d.items.length - 1} onClick={() => updDay(d.id, (x) => { const items = [...x.items]; [items[i + 1], items[i]] = [items[i], items[i + 1]]; return { ...x, items }; })}>↓</button>
-                        <button className="mini danger" onClick={() => updDay(d.id, (x) => ({ ...x, items: x.items.filter((_, j) => j !== i) }))}>✕</button>
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
                 <div className="row between">
-                  <button className="btn ghost" onClick={() => setPicker(d.id)}>＋ Add exercise</button>
+                  <button className="btn sm" onClick={() => setPicker(d.id)}><Plus size={16} /> Add exercise</button>
                   {st.plan.length > 1 && (
                     <button className="link danger" onClick={() => { if (confirm(`Delete ${d.code}?`)) setState((s) => ({ ...s, plan: s.plan.filter((x) => x.id !== d.id) })); }}>Delete day</button>
                   )}
                 </div>
-                {di > 0 && <button className="link small" onClick={() => setState((s) => { const p = [...s.plan]; [p[di - 1], p[di]] = [p[di], p[di - 1]]; return { ...s, plan: p }; })}>Move earlier in rotation</button>}
+                {di > 0 && <button className="link muted" onClick={() => setState((s) => { const p = [...s.plan]; [p[di - 1], p[di]] = [p[di], p[di - 1]]; return { ...s, plan: p }; })}>Move earlier in rotation</button>}
               </div>
             )}
           </section>
         );
       })}
 
-      <button className="btn ghost block" onClick={addDay}>＋ Add training day</button>
+      <button className="btn block" onClick={addDay}><Plus size={18} /> Add training day</button>
 
       {picker && (
         <Sheet title="Add exercise" onClose={() => setPicker(null)}>
@@ -107,11 +114,11 @@ export default function Plan() {
             updDay(picker, (x) => ({ ...x, items: [...x.items, { exId: ex.id, sets: 3 }] }));
             setPicker(null);
             setEditEx(ex);
-          }}>＋ Create custom exercise</button>
-          <div className="pick-list">
+          }}><Plus size={18} /> Create custom exercise</button>
+          <div>
             {Object.values(st.exercises).map((x) => (
               <button key={x.id} className="pick" onClick={() => { updDay(picker, (d) => ({ ...d, items: [...d.items, { exId: x.id, sets: 3 }] })); setPicker(null); }}>
-                <b>{x.name}</b><span className="muted small">{x.primary.map((m) => MUSCLES[m]).join(', ')}</span>
+                <span className="strong">{x.name}</span><span className="label">{x.primary.map((m) => MUSCLES[m]).join(' / ')}</span>
               </button>
             ))}
           </div>
@@ -141,33 +148,33 @@ function ExerciseEditor({ ex: initial, onClose, machineMax }) {
   };
   return (
     <Sheet title="Edit exercise" onClose={onClose}>
-      <label className="field"><span>Name</span><input value={ex.name} onChange={(e) => set('name', e.target.value)} /></label>
+      <label className="field"><span className="label">Name</span><input value={ex.name} onChange={(e) => set('name', e.target.value)} /></label>
       <div className="row gap">
-        <label className="field grow"><span>Equipment</span>
+        <label className="field grow"><span className="label">Equipment</span>
           <select value={ex.equipment} onChange={(e) => set('equipment', e.target.value)}>
             <option value="dumbbell">Dumbbell</option>
             <option value="machine">Multi-press machine (max {machineMax}kg)</option>
             <option value="bodyweight">Bodyweight</option>
             <option value="other">Other</option>
           </select></label>
-        <label className="field grow"><span>3D movement</span>
+        <label className="field grow"><span className="label">3D movement</span>
           <select value={ex.anim} onChange={(e) => set('anim', e.target.value)}>
             {Object.entries(MOVEMENTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select></label>
       </div>
       <div className="row gap">
-        <label className="field"><span>Min reps</span><input inputMode="numeric" value={ex.repMin} onChange={(e) => set('repMin', e.target.value)} /></label>
-        <label className="field"><span>Max reps</span><input inputMode="numeric" value={ex.repMax} onChange={(e) => set('repMax', e.target.value)} /></label>
-        <label className="field"><span>Rest (s)</span><input inputMode="numeric" value={ex.rest} onChange={(e) => set('rest', e.target.value)} /></label>
+        <label className="field"><span className="label">Min reps</span><input inputMode="numeric" value={ex.repMin} onChange={(e) => set('repMin', e.target.value)} /></label>
+        <label className="field"><span className="label">Max reps</span><input inputMode="numeric" value={ex.repMax} onChange={(e) => set('repMax', e.target.value)} /></label>
+        <label className="field"><span className="label">Rest (s)</span><input inputMode="numeric" value={ex.rest} onChange={(e) => set('rest', e.target.value)} /></label>
       </div>
-      <div className="eyebrow">Primary muscles</div>
-      <div className="chips">{Object.entries(MUSCLES).map(([k, v]) => <button key={k} className={'chip' + (ex.primary.includes(k) ? ' hot' : '')} onClick={() => toggle('primary', k)}>{v}</button>)}</div>
-      <div className="eyebrow">Secondary muscles</div>
-      <div className="chips">{Object.entries(MUSCLES).map(([k, v]) => <button key={k} className={'chip' + (ex.secondary.includes(k) ? ' on' : '')} onClick={() => toggle('secondary', k)}>{v}</button>)}</div>
-      <label className="field"><span>Note</span><input value={ex.note} onChange={(e) => set('note', e.target.value)} /></label>
-      <label className="field"><span>Focus cues (one per line)</span><textarea rows={3} value={ex.cuesText} onChange={(e) => set('cuesText', e.target.value)} /></label>
-      <label className="field"><span>Avoid (one per line)</span><textarea rows={2} value={ex.avoidText} onChange={(e) => set('avoidText', e.target.value)} /></label>
-      <label className="field"><span>Video link</span><input value={ex.link} onChange={(e) => set('link', e.target.value)} placeholder="https://" /></label>
+      <div className="label">Primary muscles</div>
+      <div className="tags">{Object.entries(MUSCLES).map(([k, v]) => <button key={k} className={'tag' + (ex.primary.includes(k) ? ' solid' : '')} onClick={() => toggle('primary', k)}>{v}</button>)}</div>
+      <div className="label">Secondary muscles</div>
+      <div className="tags">{Object.entries(MUSCLES).map(([k, v]) => <button key={k} className={'tag' + (ex.secondary.includes(k) ? ' accent' : '')} onClick={() => toggle('secondary', k)}>{v}</button>)}</div>
+      <label className="field"><span className="label">Note</span><input value={ex.note} onChange={(e) => set('note', e.target.value)} /></label>
+      <label className="field"><span className="label">Focus cues (one per line)</span><textarea rows={3} value={ex.cuesText} onChange={(e) => set('cuesText', e.target.value)} /></label>
+      <label className="field"><span className="label">Avoid (one per line)</span><textarea rows={2} value={ex.avoidText} onChange={(e) => set('avoidText', e.target.value)} /></label>
+      <label className="field"><span className="label">Video link</span><input value={ex.link} onChange={(e) => set('link', e.target.value)} placeholder="https://" /></label>
       <button className="btn primary block" onClick={save}>Save</button>
     </Sheet>
   );

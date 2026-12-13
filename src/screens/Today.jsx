@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
+import { Flame, Camera, TriangleAlert, ChevronRight, Check, Target, PersonStanding, ArrowRight } from 'lucide-react';
 import { useStore } from '../lib/store.js';
 import { nextDay, dayMuscles, muscleVolume, allStalls, suggest, finishedSessions, sessionTotals } from '../lib/stats.js';
-import { totalXP, levelInfo, weekStreak, weekCounts } from '../lib/gamify.js';
-import { weekKey, weekStart, isoWeekNumber, fmtDate, DAY } from '../lib/date.js';
+import { totalXP, levelInfo, weekStreak } from '../lib/gamify.js';
+import { weekKey, weekStart, isoWeekNumber, DAY } from '../lib/date.js';
 import { MUSCLES } from '../data/exercises.js';
 import MuscleMap from '../components/MuscleMap.jsx';
 import PhotoCheckin from '../components/PhotoCheckin.jsx';
-import { Ring } from '../components/ui.jsx';
+import { Ring, Meter } from '../components/ui.jsx';
 import { startWorkout } from '../lib/workout.js';
 import { unlockAudio } from '../lib/feedback.js';
 
@@ -35,6 +36,7 @@ export default function Today({ openWorkout, goto }) {
   const S = st.settings;
   const bagMin = S.warmup ? Math.round((S.bagRounds * S.bagWork + (S.bagRounds - 1) * S.bagRest) / 60) : 0;
   const estMin = Math.round(day.items.reduce((a, it) => a + it.sets * (0.75 + (st.exercises[it.exId]?.rest || 90) / 60), 0)) + bagMin + (S.stretch ? 5 : 0);
+  const isNext = day.id === nextDay(st).id;
 
   const go = () => {
     unlockAudio();
@@ -46,85 +48,93 @@ export default function Today({ openWorkout, goto }) {
     <div className="screen">
       <header className="top">
         <div>
-          <div className="eyebrow">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</div>
-          <h1 className="h1">Let's work.</h1>
+          <div className="label">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</div>
+          <h1 className="h1" style={{ marginTop: 6 }}>RepForge</h1>
         </div>
-        <button className="lvl-badge" onClick={() => goto('me')}>
-          <Ring pct={lvl.pct} size={52} stroke={5}><b>{lvl.level}</b></Ring>
-          <div className="lvl-txt"><b>{lvl.title}</b><span>{lvl.into}/{lvl.need} XP</span></div>
+        <button className="lvl" onClick={() => goto('me')} aria-label={`Level ${lvl.level}`}>
+          <Ring pct={lvl.pct} size={48} stroke={3}><span className="lvl-num">{lvl.level}</span></Ring>
+          <div className="col" style={{ alignItems: 'flex-start' }}>
+            <span className="label" style={{ color: 'var(--c-text)' }}>{lvl.title}</span>
+            <span className="label metric">{lvl.into}/{lvl.need} XP</span>
+          </div>
         </button>
       </header>
 
-      <section className="card week-card">
-        <div className="row between">
-          <div className="row gap">
-            <Ring pct={thisWeek / goal} size={60} stroke={7} color="var(--hot)"><b>{thisWeek}/{goal}</b></Ring>
-            <div>
-              <div className="eyebrow">Week {isoWeekNumber()}</div>
-              <div className="big">{thisWeek >= goal ? 'Goal smashed 🔥' : `${goal - thisWeek} to go this week`}</div>
-            </div>
+      <section className="panel">
+        <div className="week-row">
+          <div>
+            <div className="label">Week {isoWeekNumber()} / sessions</div>
+            <div className="week-big" style={{ marginTop: 8 }}>{thisWeek}<small>/{goal}</small></div>
           </div>
-          <div className="streak" title="Weeks in a row hitting your goal">
-            <span className="flame">🔥</span><b>{streak}</b><small>wk streak</small>
+          <div className="col" style={{ alignItems: 'flex-end' }}>
+            <div className="streak"><Flame size={22} /><b>{streak}</b></div>
+            <span className="label">Week streak</span>
           </div>
         </div>
-        <div className="week-dots">
+        <Meter pct={thisWeek / goal} />
+        <div className="week-days">
           {days.map((d) => (
             <div key={d.t} className={'wd' + (d.s ? ' done' : '') + (d.today ? ' today' : '')}>
-              <small>{new Date(d.t).toLocaleDateString(undefined, { weekday: 'narrow' })}</small>
-              <span>{d.s ? '✓' : new Date(d.t).getDate()}</span>
+              <span>{d.s ? <Check size={16} /> : new Date(d.t).getDate()}</span>
+              <small className="label" style={{ fontSize: 10 }}>{new Date(d.t).toLocaleDateString(undefined, { weekday: 'narrow' })}</small>
             </div>
           ))}
         </div>
+        {thisWeek >= goal && <div className="label accent">Weekly goal hit</div>}
       </section>
 
       {!hasPhoto && (
-        <button className="card photo-cta" onClick={() => setPhotoOpen(true)}>
-          <div className="photo-cta-icon">📸</div>
-          <div>
-            <b>Week {isoWeekNumber()} progress photo</b>
-            <div className="muted">New week, new receipts. Takes 20 seconds. +75 XP</div>
+        <button className="panel accent" onClick={() => setPhotoOpen(true)}>
+          <div className="cta-row">
+            <div className="cta-icon"><Camera size={20} /></div>
+            <div className="grow">
+              <div className="h3">Week {isoWeekNumber()} progress photo</div>
+              <div className="small muted" style={{ marginTop: 4 }}>Twenty seconds. +75 XP.</div>
+            </div>
+            <ChevronRight size={20} color="var(--c-text-2)" />
           </div>
-          <span className="chev">›</span>
         </button>
       )}
 
       {stalls.length > 0 && (
-        <section className="card alert-card">
-          <div className="row between">
-            <b>⚠️ Plateau alert</b>
+        <section className="panel danger">
+          <div className="panel-head">
+            <span className="row gap-sm label danger"><TriangleAlert size={16} /> Plateau alert</span>
             <button className="link" onClick={() => goto('progress')}>Details</button>
           </div>
           {stalls.slice(0, 3).map((s) => (
             <div key={s.exId} className="stall">
-              <div><b>{st.exercises[s.exId].name}</b> <span className="muted">· no progress in {s.sessionsSince} sessions ({s.daysSince}d)</span></div>
-              <div className="muted small">{s.fix}</div>
+              <div className="strong">{st.exercises[s.exId].name}</div>
+              <div className="label">No progress / {s.sessionsSince} sessions / {s.daysSince} days</div>
+              <div className="small muted">{s.fix}</div>
             </div>
           ))}
         </section>
       )}
 
-      <section className="card hero" style={{ '--day': day.color }}>
-        <div className="row between">
-          <div className="seg small">
+      <section className="panel">
+        <div className="panel-head">
+          <div className="seg">
             {st.plan.map((d) => (
               <button key={d.id} className={d.id === day.id ? 'on' : ''} onClick={() => setDayId(d.id)}>{d.code}</button>
             ))}
           </div>
-          <span className="muted small">~{estMin} min</span>
+          <span className="label metric">~{estMin} min</span>
         </div>
         <div className="hero-body">
-          <div className="hero-txt">
-            <div className="eyebrow" style={{ color: day.color }}>{day.id === nextDay(st).id ? 'Up next' : 'Selected'} · {day.tag}</div>
-            <h2 className="h2">{day.title}</h2>
-            <div className="chips">
-              {primaries.map((m) => <span key={m} className="chip hot">{MUSCLES[m]}</span>)}
+          <div className="grow">
+            <div className="label accent">{isNext ? 'Up next' : 'Selected'} / {day.tag}</div>
+            <h2 className="h1 hero-title" style={{ margin: '8px 0 12px' }}>{day.title}</h2>
+            <div className="tags">
+              {primaries.map((m) => <span key={m} className="tag accent">{MUSCLES[m]}</span>)}
             </div>
           </div>
-          <MuscleMap values={dm} size={58} />
+          <MuscleMap values={dm} size={52} />
         </div>
         <ol className="plan-list">
-          {S.warmup && <li className="cond"><span className="pl-n">🥊</span><span className="pl-name">Bag warm-up: punches, kicks, knees</span><span className="pl-t">{S.bagRounds}×{Math.round(S.bagWork / 60 * 10) / 10}m</span></li>}
+          {S.warmup && (
+            <li className="cond"><span className="pl-n"><Target size={16} /></span><span className="pl-name">Bag warm-up</span><span className="pl-t">{S.bagRounds}x{Math.round(S.bagWork / 60 * 10) / 10}m</span></li>
+          )}
           {day.items.map((it, i) => {
             const ex = st.exercises[it.exId];
             if (!ex) return null;
@@ -132,41 +142,52 @@ export default function Today({ openWorkout, goto }) {
             const t = sg.targets[0];
             return (
               <li key={i}>
-                <span className="pl-n">{it.sets}×</span>
+                <span className="pl-n">{it.sets}x</span>
                 <span className="pl-name">{ex.name}</span>
-                <span className={'pl-t ' + sg.mode}>{sg.mode === 'start' ? 'new' : `${t.w || 'BW'}×${t.r}`}{sg.mode === 'add_weight' ? ' ↑' : ''}{sg.mode === 'overload' ? ' ⚡' : ''}</span>
+                <span className={'pl-t ' + sg.mode}>{sg.mode === 'start' ? 'New' : `${t.w || 'BW'} x ${t.r}`}</span>
               </li>
             );
           })}
-          {S.stretch && <li className="cond"><span className="pl-n">🧘</span><span className="pl-name">Cool-down stretch</span><span className="pl-t">5m</span></li>}
+          {S.stretch && (
+            <li className="cond"><span className="pl-n"><PersonStanding size={16} /></span><span className="pl-name">Cool-down stretch</span><span className="pl-t">5m</span></li>
+          )}
         </ol>
-        <button className="btn primary block xl" onClick={go}>{st.active ? 'Resume workout' : `Start ${day.code}`}</button>
+        <button className="btn primary block xl split" onClick={go}>
+          <span>{st.active ? 'Resume workout' : `Start ${day.code}`}</span><ArrowRight size={20} />
+        </button>
       </section>
 
-      <section className="card">
-        <div className="row between">
-          <b>This week's muscle heat</b>
+      <section className="panel">
+        <div className="panel-head">
+          <span className="label">This week / muscle load</span>
           <button className="link" onClick={() => goto('progress', 'body')}>Breakdown</button>
         </div>
         <MuscleMap values={muscleVolume(st)} max={12} size={110} labels />
       </section>
 
       {fin.length > 0 && (
-        <section className="card">
-          <b>Recent</b>
-          {fin.slice(-4).reverse().map((s) => {
-            const t = sessionTotals(s);
-            return (
-              <div key={s.id} className="recent">
-                <div className="date-pill"><small>{new Date(s.start).toLocaleDateString(undefined, { weekday: 'short' })}</small><b>{new Date(s.start).getDate()}</b></div>
-                <div className="grow">
-                  <b>{s.title}</b>
-                  <div className="muted small">{t.sets} sets · {Math.round(t.volume).toLocaleString()} kg · {Math.round((s.end - s.start) / 60000)} min{t.prs ? ` · 🏆 ${t.prs} PR` : ''}</div>
+        <section className="panel">
+          <span className="label">Recent sessions</span>
+          <div>
+            {fin.slice(-4).reverse().map((s) => {
+              const t = sessionTotals(s);
+              return (
+                <div key={s.id} className="recent">
+                  <div className="date-box">
+                    <span className="label" style={{ fontSize: 9 }}>{new Date(s.start).toLocaleDateString(undefined, { weekday: 'short' })}</span>
+                    <b>{new Date(s.start).getDate()}</b>
+                  </div>
+                  <div className="grow">
+                    <div className="strong" style={{ fontSize: 14 }}>{s.title}</div>
+                    <div className="label metric" style={{ marginTop: 4, letterSpacing: '.04em' }}>
+                      {t.sets} sets / {Math.round(t.volume).toLocaleString()} kg / {Math.round((s.end - s.start) / 60000)} min{t.prs ? ` / ${t.prs} PR` : ''}
+                    </div>
+                  </div>
+                  <span className="xp">+{s.xp}</span>
                 </div>
-                <span className="xp-pill">+{s.xp} XP</span>
-              </div>
-            );
-          })}
+              );
+            })}
+          </div>
         </section>
       )}
 

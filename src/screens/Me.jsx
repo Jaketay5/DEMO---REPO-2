@@ -2,7 +2,9 @@ import { useStore, setState, resetAll, replaceState, getState } from '../lib/sto
 import { totalXP, levelInfo, achievements, weekStreak, XP } from '../lib/gamify.js';
 import { finishedSessions } from '../lib/stats.js';
 import { enableNotifications, notify } from '../lib/feedback.js';
-import { Ring, toast } from '../components/ui.jsx';
+import { Meter, toast } from '../components/ui.jsx';
+import { ICONS } from '../design/icons.js';
+import { Flame, Dumbbell, Medal, Download, Upload } from 'lucide-react';
 
 export default function Me() {
   const st = useStore();
@@ -18,9 +20,9 @@ export default function Me() {
     const p = await enableNotifications();
     if (p === 'granted') {
       setS('notifications', true);
-      setTimeout(() => notify('Notifications on 🔔', 'You will hear about rest timers, plateaus and photo day.'), 300);
+      setTimeout(() => notify('Notifications on', 'You will hear about rest timers, plateaus and photo day.'), 300);
     } else if (p === 'unsupported') {
-      toast('On iPhone: Share → Add to Home Screen first, then open from the icon.', 'bad');
+      toast('On iPhone: tap Share, then Add to Home Screen, then open from the icon.', 'bad');
     } else toast('Permission denied in browser settings', 'bad');
   };
 
@@ -48,69 +50,78 @@ export default function Me() {
 
   return (
     <div className="screen">
-      <header className="top"><h1 className="h1">You</h1></header>
-      <section className="card level-card">
-        <Ring pct={lvl.pct} size={96} stroke={9}><div className="lvl-big"><small>LVL</small><b>{lvl.level}</b></div></Ring>
-        <div className="grow">
-          <div className="big">{lvl.title}</div>
-          <div className="muted small">{xp.toLocaleString()} XP total · {lvl.need - lvl.into} XP to level {lvl.level + 1}</div>
-          <div className="row gap small" style={{ marginTop: 8 }}>
-            <span className="chip">🔥 {streak} wk streak</span>
-            <span className="chip">🏋️ {finishedSessions(st).length} workouts</span>
+      <header className="top"><div><div className="label">Level / badges / settings</div><h1 className="h1" style={{ marginTop: 6 }}>You</h1></div></header>
+      <section className="panel">
+        <div className="lvl-block">
+          <div className="col">
+            <span className="label">Level</span>
+            <span className="lvl-big">{String(lvl.level).padStart(2, '0')}</span>
+          </div>
+          <div className="col" style={{ gap: 8 }}>
+            <div className="h2">{lvl.title}</div>
+            <div className="label metric" style={{ letterSpacing: '.04em' }}>{xp.toLocaleString()} XP / {lvl.need - lvl.into} to L{lvl.level + 1}</div>
+            <Meter pct={lvl.pct} />
           </div>
         </div>
+        <div className="row gap-sm wrap">
+          <span className="tag accent"><Flame size={14} /> {streak} wk streak</span>
+          <span className="tag"><Dumbbell size={14} /> {finishedSessions(st).length} workouts</span>
+        </div>
       </section>
-      <div className="muted small">XP: {XP.set}/set · {XP.pr}/PR · {XP.finish}/workout · {XP.bagRound}/bag round · {XP.stretch}/stretch · {XP.onTime} bonus for finishing inside your time goal · {XP.photo}/photo · streak multiplier up to +50%.</div>
+      <div className="small muted">XP: {XP.set} per set / {XP.pr} per PR / {XP.finish} per workout / {XP.bagRound} per bag round / {XP.stretch} per stretch / {XP.onTime} bonus inside your time goal / {XP.photo} per photo / streak multiplier up to +50%.</div>
 
-      <h2 className="h2 sec">Badges · {ach.filter((a) => a.done).length}/{ach.length}</h2>
+      <div className="section-title"><h2 className="h2">Badges</h2><span className="label metric">{ach.filter((a) => a.done).length}/{ach.length}</span></div>
       <div className="badges">
-        {ach.map((a) => (
-          <div key={a.id} className={'badge' + (a.done ? ' got' : '')}>
-            <div className="b-icon">{a.icon}</div>
-            <b>{a.name}</b>
-            <small>{a.desc}</small>
-            {!a.done && a.prog && <div className="mini-bar"><i style={{ width: Math.min(100, (a.prog[0] / a.prog[1]) * 100) + '%' }} /></div>}
-          </div>
-        ))}
+        {ach.map((a) => {
+          const Icon = ICONS[a.icon] || Medal;
+          return (
+            <div key={a.id} className={'badge' + (a.done ? ' got' : '')}>
+              <Icon size={20} />
+              <b>{a.name}</b>
+              <small>{a.desc}</small>
+              {!a.done && a.prog && <Meter pct={a.prog[0] / a.prog[1]} thin />}
+            </div>
+          );
+        })}
       </div>
 
-      <h2 className="h2 sec">Settings</h2>
-      <section className="card settings">
-        <label className="set-line"><span>Multi-press machine max (kg)</span>
+      <h2 className="h2" style={{ marginTop: 8 }}>Settings</h2>
+      <section className="panel">
+        <label className="setting"><span>Multi-press machine max (kg)</span>
           <input inputMode="decimal" value={s.machineMax} onChange={(e) => setS('machineMax', Number(e.target.value) || 0)} /></label>
-        <label className="set-line"><span>Workouts per week goal</span>
+        <label className="setting"><span>Workouts per week goal</span>
           <input inputMode="numeric" value={s.weeklyGoal} onChange={(e) => setS('weeklyGoal', Math.max(1, Number(e.target.value) || 1))} /></label>
-        <label className="set-line"><span>Session time goal (min)</span>
+        <label className="setting"><span>Session time goal (min)</span>
           <input inputMode="numeric" value={s.sessionGoalMin} onChange={(e) => setS('sessionGoalMin', Math.max(10, Number(e.target.value) || 60))} /></label>
-        <label className="set-line"><span>Auto-start rest after each set</span>
+        <label className="setting"><span>Auto-start rest after each set</span>
           <input type="checkbox" checked={s.autoRest} onChange={(e) => setS('autoRest', e.target.checked)} /></label>
-        <label className="set-line"><span>🥊 Bag warm-up before lifting</span>
+        <label className="setting"><span>Bag warm-up before lifting</span>
           <input type="checkbox" checked={s.warmup} onChange={(e) => setS('warmup', e.target.checked)} /></label>
         {s.warmup && (
           <>
-            <label className="set-line"><span>Bag rounds</span>
+            <label className="setting sub"><span>Bag rounds</span>
               <input inputMode="numeric" value={s.bagRounds} onChange={(e) => setS('bagRounds', Math.min(12, Math.max(1, Number(e.target.value) || 1)))} /></label>
-            <label className="set-line"><span>Round length (sec)</span>
+            <label className="setting sub"><span>Round length (sec)</span>
               <input inputMode="numeric" value={s.bagWork} onChange={(e) => setS('bagWork', Math.min(300, Math.max(30, Number(e.target.value) || 120)))} /></label>
-            <label className="set-line"><span>Rest between rounds (sec)</span>
+            <label className="setting sub"><span>Rest between rounds (sec)</span>
               <input inputMode="numeric" value={s.bagRest} onChange={(e) => setS('bagRest', Math.min(180, Math.max(0, Number(e.target.value) || 0)))} /></label>
           </>
         )}
-        <label className="set-line"><span>🧘 5-min stretch after lifting</span>
+        <label className="setting"><span>5-min stretch after lifting</span>
           <input type="checkbox" checked={s.stretch} onChange={(e) => setS('stretch', e.target.checked)} /></label>
-        <label className="set-line"><span>Sounds</span>
+        <label className="setting"><span>Sounds</span>
           <input type="checkbox" checked={s.sound} onChange={(e) => setS('sound', e.target.checked)} /></label>
-        <label className="set-line"><span>Notifications</span>
+        <label className="setting"><span>Notifications</span>
           <input type="checkbox" checked={s.notifications} onChange={toggleNotif} /></label>
-        <div className="muted small">iPhone: notifications and full-screen mode need the app on your Home Screen (Share → Add to Home Screen).</div>
+        <div className="small muted">iPhone: notifications and full-screen mode need the app on your Home Screen (Share, then Add to Home Screen).</div>
       </section>
 
-      <section className="card settings">
-        <b>Data</b>
-        <div className="muted small">Everything lives on this device. Back up now and then.</div>
+      <section className="panel">
+        <span className="label">Data</span>
+        <div className="small muted">Everything lives on this device. Back up now and then.</div>
         <div className="row gap">
-          <button className="btn ghost" onClick={exportData}>Export backup</button>
-          <label className="btn ghost">Import<input type="file" accept="application/json" hidden onChange={importData} /></label>
+          <button className="btn grow" onClick={exportData}><Download size={18} /> Export</button>
+          <label className="btn grow"><Upload size={18} /> Import<input type="file" accept="application/json" hidden onChange={importData} /></label>
         </div>
         <button className="link danger" onClick={() => confirm('Erase ALL workouts, plan edits and settings?') && resetAll()}>Reset everything</button>
       </section>

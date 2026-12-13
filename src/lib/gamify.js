@@ -73,22 +73,22 @@ export function achievements(state) {
   }
   const { streak } = weekStreak(state);
   const list = [
-    { id: 'first', icon: '🔥', name: 'First Blood', desc: 'Finish your first workout', done: fin.length >= 1 },
-    { id: 'ten', icon: '💪', name: 'Habit Forming', desc: 'Finish 10 workouts', done: fin.length >= 10, prog: [fin.length, 10] },
-    { id: 'fifty', icon: '🏛️', name: 'Iron Regular', desc: 'Finish 50 workouts', done: fin.length >= 50, prog: [fin.length, 50] },
-    { id: 'pr1', icon: '🏆', name: 'Record Breaker', desc: 'Set your first PR', done: prs >= 1 },
-    { id: 'pr25', icon: '👑', name: 'PR Machine', desc: 'Set 25 PRs', done: prs >= 25, prog: [prs, 25] },
-    { id: 'streak4', icon: '📆', name: 'Month Locked', desc: 'Hit your weekly goal 4 weeks in a row', done: streak >= 4, prog: [streak, 4] },
-    { id: 'streak12', icon: '🌋', name: 'Unbreakable', desc: '12-week goal streak', done: streak >= 12, prog: [streak, 12] },
-    { id: 'photos4', icon: '📸', name: 'Receipts', desc: '4 weekly progress photos', done: state.photos.length >= 4, prog: [state.photos.length, 4] },
-    { id: 'sets500', icon: '🧱', name: 'Brick by Brick', desc: '500 total sets', done: sets >= 500, prog: [sets, 500] },
-    { id: 'tonnage', icon: '🚛', name: 'Moving Truck', desc: '10,000 kg in one session', done: bigSession >= 10000, prog: [Math.round(bigSession), 10000] },
-    { id: 'capped', icon: '🧨', name: 'Broke the Machine', desc: '20 reps at the machine max', done: capped20 >= 1 },
-    { id: 'bag10', icon: '🥊', name: 'Nak Muay', desc: '10 bag warm-ups', done: bag >= 10, prog: [bag, 10] },
-    { id: 'rounds100', icon: '🇹🇭', name: 'Lumpinee Ready', desc: '100 bag rounds', done: rounds >= 100, prog: [rounds, 100] },
-    { id: 'stretch10', icon: '🧘', name: 'Bendy', desc: 'Finish the stretch 10 times', done: stretches >= 10, prog: [stretches, 10] },
-    { id: 'early', icon: '🌅', name: 'Early Bird', desc: 'Train before 8am', done: early >= 1 },
-    { id: 'fast', icon: '⚡', name: 'No Loafing', desc: 'Finish 10+ sets inside your time goal', done: fast >= 1 },
+    { id: 'first', icon: 'flame', name: 'First Blood', desc: 'Finish your first workout', done: fin.length >= 1 },
+    { id: 'ten', icon: 'dumbbell', name: 'Habit Forming', desc: 'Finish 10 workouts', done: fin.length >= 10, prog: [fin.length, 10] },
+    { id: 'fifty', icon: 'landmark', name: 'Iron Regular', desc: 'Finish 50 workouts', done: fin.length >= 50, prog: [fin.length, 50] },
+    { id: 'pr1', icon: 'trophy', name: 'Record Breaker', desc: 'Set your first PR', done: prs >= 1 },
+    { id: 'pr25', icon: 'crown', name: 'PR Machine', desc: 'Set 25 PRs', done: prs >= 25, prog: [prs, 25] },
+    { id: 'streak4', icon: 'calendar', name: 'Month Locked', desc: 'Hit your weekly goal 4 weeks in a row', done: streak >= 4, prog: [streak, 4] },
+    { id: 'streak12', icon: 'mountain', name: 'Unbreakable', desc: '12-week goal streak', done: streak >= 12, prog: [streak, 12] },
+    { id: 'photos4', icon: 'camera', name: 'Receipts', desc: '4 weekly progress photos', done: state.photos.length >= 4, prog: [state.photos.length, 4] },
+    { id: 'sets500', icon: 'layers', name: 'Brick by Brick', desc: '500 total sets', done: sets >= 500, prog: [sets, 500] },
+    { id: 'tonnage', icon: 'truck', name: 'Moving Truck', desc: '10,000 kg in one session', done: bigSession >= 10000, prog: [Math.round(bigSession), 10000] },
+    { id: 'capped', icon: 'bomb', name: 'Broke the Machine', desc: '20 reps at the machine max', done: capped20 >= 1 },
+    { id: 'bag10', icon: 'target', name: 'Nak Muay', desc: '10 bag warm-ups', done: bag >= 10, prog: [bag, 10] },
+    { id: 'rounds100', icon: 'medal', name: 'Lumpinee Ready', desc: '100 bag rounds', done: rounds >= 100, prog: [rounds, 100] },
+    { id: 'stretch10', icon: 'stretch', name: 'Bendy', desc: 'Finish the stretch 10 times', done: stretches >= 10, prog: [stretches, 10] },
+    { id: 'early', icon: 'sunrise', name: 'Early Bird', desc: 'Train before 8am', done: early >= 1 },
+    { id: 'fast', icon: 'zap', name: 'No Loafing', desc: 'Finish 10+ sets inside your time goal', done: fast >= 1 },
   ];
   return list;
 }

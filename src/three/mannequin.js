@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { COLOR, hex } from '../design/tokens.js';
+
+const SKIN = 0x8e8e8a; // monochrome figure
 
 const D = THREE.MathUtils.degToRad;
 
@@ -127,7 +130,7 @@ const PATCH_FOR = {
 };
 
 // ---------- Mannequin ----------
-const skin = () => new THREE.MeshStandardMaterial({ color: 0x8b93a7, roughness: 0.55, metalness: 0.1 });
+const skin = () => new THREE.MeshStandardMaterial({ color: SKIN, roughness: 0.7, metalness: 0.05 });
 
 function capsule(r, len, mat) {
   const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 6, 14), mat);
@@ -145,8 +148,8 @@ function limb(r, len, mat) {
 
 function dumbbell(len = 0.26) {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.35, metalness: 0.7 });
-  const plate = new THREE.MeshStandardMaterial({ color: 0x1b1e26, roughness: 0.5, metalness: 0.4 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.35, metalness: 0.7 });
+  const plate = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.5, metalness: 0.4 });
   const h = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len, 10), metal);
   h.rotation.z = Math.PI / 2;
   g.add(h);
@@ -159,7 +162,7 @@ function dumbbell(len = 0.26) {
   return g;
 }
 
-export function buildMannequin(accent = 0xff7a45) {
+export function buildMannequin(accent = hex(COLOR.volt)) {
   const mats = {};
   const mk = (name) => (mats[name] = skin());
   const root = new THREE.Group();
@@ -247,14 +250,14 @@ export function buildMannequin(accent = 0xff7a45) {
 export function highlight(man, muscles, primary) {
   const glow = new THREE.Color(man.accent);
   for (const m of Object.values(man.mats)) {
-    m.color.set(0x8b93a7);
+    m.color.set(SKIN);
     m.emissive.set(0x000000);
   }
   const apply = (list, strength) => list.forEach((mu) => (PATCH_FOR[mu] || []).forEach((p) => {
     const m = man.mats[p];
     if (!m) return;
-    m.color.copy(glow).lerp(new THREE.Color(0x8b93a7), 1 - strength);
-    m.emissive.copy(glow).multiplyScalar(0.35 * strength);
+    m.color.copy(glow).lerp(new THREE.Color(SKIN), 1 - strength);
+    m.emissive.copy(glow).multiplyScalar(0.18 * strength);
   }));
   apply(muscles || [], 0.55);
   apply(primary || [], 1);
@@ -266,18 +269,18 @@ export function createViewer(canvas, { interactive = false } = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 50);
-  scene.add(new THREE.HemisphereLight(0xdde6ff, 0x20242e, 1.6));
+  scene.add(new THREE.HemisphereLight(0xf4f4f0, 0x191919, 1.6));
   const key = new THREE.DirectionalLight(0xffffff, 1.6);
   key.position.set(2, 4, 3);
   scene.add(key);
-  const rim = new THREE.DirectionalLight(0x3ee0c5, 1.2);
+  const rim = new THREE.DirectionalLight(0xf4f4f0, 0.8);
   rim.position.set(-3, 2, -2);
   scene.add(rim);
 
-  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshStandardMaterial({ color: 0x1a1e27, roughness: 0.9 }));
+  const floor = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshStandardMaterial({ color: hex(COLOR.graphite), roughness: 0.95 }));
   floor.rotation.x = -Math.PI / 2;
   scene.add(floor);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.36, 1.4, 64), new THREE.MeshBasicMaterial({ color: 0x3ee0c5, transparent: true, opacity: 0.5 }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.385, 1.4, 64), new THREE.MeshBasicMaterial({ color: hex(COLOR.volt), transparent: true, opacity: 0.55 }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.002;
   scene.add(ring);
@@ -289,11 +292,11 @@ export function createViewer(canvas, { interactive = false } = {}) {
   const attachGroup = new THREE.Group();
   man.root.add(attachGroup);
 
-  const propMat = new THREE.MeshStandardMaterial({ color: 0x3a4152, roughness: 0.6, metalness: 0.2 });
-  const padMat = new THREE.MeshStandardMaterial({ color: 0x232733, roughness: 0.8 });
+  const propMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.6, metalness: 0.2 });
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
   const dbs = { L: dumbbell(), R: dumbbell(), C: dumbbell(0.3) };
   const gloves = [man.L.hand, man.R.hand].map((h) => {
-    const g = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.45 }));
+    const g = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.5 }));
     g.scale.set(1, 1.15, 1.1);
     h.add(g);
     return g;
@@ -301,7 +304,7 @@ export function createViewer(canvas, { interactive = false } = {}) {
   man.L.hand.add(dbs.L);
   man.R.hand.add(dbs.R);
   scene.add(dbs.C);
-  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 10), new THREE.MeshStandardMaterial({ color: 0xc9ced8, metalness: 0.8, roughness: 0.25 }));
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 10), new THREE.MeshStandardMaterial({ color: 0xbdbdb8, metalness: 0.8, roughness: 0.3 }));
   scene.add(bar);
   const rails = new THREE.Group();
   for (const s of [-1, 1]) {
@@ -335,7 +338,7 @@ export function createViewer(canvas, { interactive = false } = {}) {
     for (const p of anim.props || []) {
       if (p.rack) continue;
       if (p.bag) {
-        const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.0, 24), new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.6 }));
+        const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.0, 24), new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.75 }));
         bag.position.set(0, 1.15, 0.72);
         const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.45, 6), propMat);
         chain.position.set(0, 1.87, 0.72);

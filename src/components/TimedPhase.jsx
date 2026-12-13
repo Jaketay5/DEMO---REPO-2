@@ -5,6 +5,7 @@ import { timerElapsed, pauseTimer, resumeTimer, jumpTimer } from '../lib/workout
 import { beep, buzz } from '../lib/feedback.js';
 import { planSecs } from '../data/conditioning.js';
 import { Ring } from './ui.jsx';
+import { Pause, Play, SkipForward, ArrowRight } from 'lucide-react';
 
 // Drives a list of timed segments from the persisted workout timer.
 export function phaseState(segs, timer, now) {
@@ -46,29 +47,29 @@ export default function TimedPhase({ segs, timer, eyebrow, skipLabel, onComplete
   const isRest = ps.seg.kind === 'rest';
   return (
     <div className={'phase' + (isRest ? ' resting' : '') + (calm ? ' calm' : '')}>
-      <div className="row between">
-        <div className="eyebrow">{eyebrow}</div>
-        <span className="mono small muted">{fmtClock((ps.total - ps.el) * 1000)} left total</span>
+      <div className="row between gap">
+        <div className="label accent">{eyebrow}</div>
+        <span className="label metric">{fmtClock((ps.total - ps.el) * 1000)} left</span>
       </div>
-      <div className="phase-dots">
+      <div className="phase-track">
         {segs.map((s, i) => <i key={i} className={(s.kind === 'rest' ? 'r ' : '') + (i < ps.idx ? 'done' : i === ps.idx ? 'on' : '')} style={{ flex: s.secs }} />)}
       </div>
       <div className="phase-main">
         <div className="phase-head">
           <h2 className="h2">{ps.seg.label}</h2>
-          <div className="muted">{ps.seg.sub}</div>
+          <div className="label" style={{ marginTop: 6 }}>{ps.seg.sub}</div>
         </div>
-        <Ring pct={ps.left / ps.seg.secs} size={190} stroke={12} color={isRest || calm ? 'var(--accent)' : ps.left < 10 ? 'var(--bad)' : 'var(--hot)'}>
-          <div className={'rest-time mono' + (ps.left < 4 && !paused ? ' pulse' : '')}>{fmtClock(Math.ceil(ps.left) * 1000)}</div>
+        <Ring pct={ps.left / ps.seg.secs} size={220} stroke={4} color={!calm && !isRest && ps.left < 10 ? 'var(--c-danger)' : isRest ? 'var(--c-text-2)' : 'var(--c-accent)'}>
+          <div className={'timer' + (ps.left < 4 && !paused && !calm ? ' pulse' : '')}>{fmtClock(Math.ceil(ps.left) * 1000)}</div>
         </Ring>
       </div>
       {visual?.(ps)}
-      {next && <div className="muted small center">Next: <b>{next.label}</b>{next.sub ? ` · ${next.sub}` : ''}</div>}
-      <div className="row gap center-row">
-        <button className="btn ghost" onClick={paused ? resumeTimer : pauseTimer}>{paused ? '▶ Resume' : '❚❚ Pause'}</button>
-        <button className="btn ghost" onClick={() => jumpTimer(ps.left)}>Skip ⏭</button>
+      {next && <div className="small muted">Next <span className="strong" style={{ color: 'var(--c-text)' }}>{next.label}</span>{next.sub ? ` / ${next.sub}` : ''}</div>}
+      <div className="adjust" style={{ gridTemplateColumns: '1fr 1fr' }}>
+        <button className="btn" onClick={paused ? resumeTimer : pauseTimer}>{paused ? <><Play size={18} /> Resume</> : <><Pause size={18} /> Pause</>}</button>
+        <button className="btn" onClick={() => jumpTimer(ps.left)}><SkipForward size={18} /> Skip</button>
       </div>
-      <button className="link center" onClick={() => onSkip(ps)}>{skipLabel}</button>
+      <button className="btn quiet block" onClick={() => onSkip(ps)}>{skipLabel} <ArrowRight size={16} /></button>
     </div>
   );
 }

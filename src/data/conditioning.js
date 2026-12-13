@@ -47,16 +47,16 @@ export function warmupPlan(settings, seed = Date.now()) {
 }
 
 export const STRETCHES = [
-  { id: 'doorway', name: 'Doorway chest stretch', emoji: '🚪', muscles: ['chest', 'chest_upper', 'front_delts'], cue: 'Forearms on the door frame, step through until the chest opens.', secs: 40 },
-  { id: 'lat', name: 'Kneeling bench lat stretch', emoji: '🧎', muscles: ['lats', 'triceps'], cue: 'Elbows on the bench, sink the hips back, chest to the floor.', secs: 40 },
-  { id: 'crossbody', name: 'Cross-body shoulder', emoji: '🤝', muscles: ['rear_delts', 'side_delts'], cue: 'Pull the arm across with the other hand. Shoulder down.', secs: 25, sides: true },
-  { id: 'ohtri', name: 'Overhead triceps stretch', emoji: '🙆', muscles: ['triceps'], cue: 'Hand down the spine, gently push the elbow back.', secs: 25, sides: true },
-  { id: 'biceps', name: 'Wall biceps stretch', emoji: '🧱', muscles: ['biceps', 'forearms'], cue: 'Palm on the wall behind you, thumb down, turn away.', secs: 25, sides: true },
-  { id: 'thread', name: 'Thread the needle', emoji: '🧵', muscles: ['upper_back', 'traps', 'rear_delts'], cue: 'On all fours, slide one arm under the body, shoulder to the floor.', secs: 25, sides: true },
-  { id: 'cobra', name: 'Cobra', emoji: '🐍', muscles: ['abs', 'obliques'], cue: 'Hips down, press up, long breaths into the belly.', secs: 30 },
-  { id: 'child', name: "Child's pose", emoji: '🧘', muscles: ['lower_back', 'lats'], cue: 'Knees wide, reach long, breathe into the back.', secs: 40 },
-  { id: 'hipflexor', name: 'Hip flexor lunge', emoji: '🦵', muscles: ['quads', 'glutes'], cue: 'Back knee down, squeeze that glute, hips forward. Kicks will thank you.', secs: 30, sides: true, muayThai: true },
-  { id: 'pigeon', name: 'Pigeon', emoji: '🕊️', muscles: ['glutes', 'hamstrings'], cue: 'Front shin across, sink the hips square.', secs: 30, sides: true, muayThai: true },
+  { id: 'doorway', name: 'Doorway chest stretch', muscles: ['chest', 'chest_upper', 'front_delts'], cue: 'Forearms on the door frame, step through until the chest opens.', secs: 40 },
+  { id: 'lat', name: 'Kneeling bench lat stretch', muscles: ['lats', 'triceps'], cue: 'Elbows on the bench, sink the hips back, chest to the floor.', secs: 40 },
+  { id: 'crossbody', name: 'Cross-body shoulder', muscles: ['rear_delts', 'side_delts'], cue: 'Pull the arm across with the other hand. Shoulder down.', secs: 25, sides: true },
+  { id: 'ohtri', name: 'Overhead triceps stretch', muscles: ['triceps'], cue: 'Hand down the spine, gently push the elbow back.', secs: 25, sides: true },
+  { id: 'biceps', name: 'Wall biceps stretch', muscles: ['biceps', 'forearms'], cue: 'Palm on the wall behind you, thumb down, turn away.', secs: 25, sides: true },
+  { id: 'thread', name: 'Thread the needle', muscles: ['upper_back', 'traps', 'rear_delts'], cue: 'On all fours, slide one arm under the body, shoulder to the floor.', secs: 25, sides: true },
+  { id: 'cobra', name: 'Cobra', muscles: ['abs', 'obliques'], cue: 'Hips down, press up, long breaths into the belly.', secs: 30 },
+  { id: 'child', name: "Child's pose", muscles: ['lower_back', 'lats'], cue: 'Knees wide, reach long, breathe into the back.', secs: 40 },
+  { id: 'hipflexor', name: 'Hip flexor lunge', muscles: ['quads', 'glutes'], cue: 'Back knee down, squeeze that glute, hips forward. Kicks will thank you.', secs: 30, sides: true, muayThai: true },
+  { id: 'pigeon', name: 'Pigeon', muscles: ['glutes', 'hamstrings'], cue: 'Front shin across, sink the hips square.', secs: 30, sides: true, muayThai: true },
 ];
 
 // Pick stretches for the muscles trained today, ~300 s total.
