@@ -1,13 +1,15 @@
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_EXERCISES, DEFAULT_PLAN } from '../data/exercises.js';
+import { BENCHMARK_SESSIONS } from '../data/benchmark.js';
 
 const KEY = 'repforge:v1';
+const VERSION = 2;
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
 function defaults() {
   return {
-    version: 1,
+    version: VERSION,
     settings: {
       unit: 'kg',
       machineMax: 77,
@@ -24,7 +26,7 @@ function defaults() {
     },
     exercises: Object.fromEntries(DEFAULT_EXERCISES.map((e) => [e.id, { ...e }])),
     plan: DEFAULT_PLAN.map((d) => ({ ...d, items: d.items.map((i) => ({ ...i })) })),
-    sessions: [],
+    sessions: BENCHMARK_SESSIONS.map((x) => ({ ...x })),
     active: null,
     photos: [], // { id, date, weekKey, bodyweight, note }
     overload: {}, // exId -> technique level when capped
@@ -38,16 +40,31 @@ function load() {
     if (!raw) return defaults();
     const parsed = JSON.parse(raw);
     const base = defaults();
-    return {
+    return migrate({
       ...base,
       ...parsed,
       settings: { ...base.settings, ...parsed.settings },
       exercises: { ...base.exercises, ...parsed.exercises },
       seen: { ...base.seen, ...parsed.seen },
-    };
+    }, parsed.version || 1);
   } catch {
     return defaults();
   }
+}
+
+// v2: form notes from the workout log, plus the benchmark sessions.
+const NOTE_FIELDS = ['cues', 'avoid', 'note', 'link', 'repMin', 'repMax', 'rest', 'baseline'];
+function migrate(st, from) {
+  if (from >= VERSION) return st;
+  const exercises = { ...st.exercises };
+  for (const d of DEFAULT_EXERCISES) {
+    if (!exercises[d.id]) continue;
+    const patch = Object.fromEntries(NOTE_FIELDS.filter((k) => d[k] !== undefined).map((k) => [k, d[k]]));
+    exercises[d.id] = { ...exercises[d.id], ...patch };
+  }
+  const have = new Set(st.sessions.map((x) => x.id));
+  const sessions = [...st.sessions, ...BENCHMARK_SESSIONS.filter((x) => !have.has(x.id))].sort((a, b) => a.start - b.start);
+  return { ...st, version: VERSION, exercises, sessions };
 }
 
 let state = load();
@@ -92,7 +109,7 @@ export function resetAll() {
 
 export function replaceState(obj) {
   const base = defaults();
-  setState({ ...base, ...obj, settings: { ...base.settings, ...obj.settings }, seen: { ...base.seen, ...obj.seen } });
+  setState(migrate({ ...base, ...obj, settings: { ...base.settings, ...obj.settings }, seen: { ...base.seen, ...obj.seen } }, obj.version || 1));
 }
 
 // Flush on page hide so nothing is lost if iOS kills the tab.

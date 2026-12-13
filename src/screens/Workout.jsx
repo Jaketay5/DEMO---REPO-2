@@ -6,14 +6,14 @@ import { suggest, sessionTotals } from '../lib/stats.js';
 import { totalXP, levelInfo } from '../lib/gamify.js';
 import {
   completeSet, uncompleteSet, updateSet, setCursor, adjustRest, skipRest, startRest, addSet, removeSet,
-  finishWorkout, discardWorkout, addExercise, restFor, endWarmup, startCooldown, endCooldown,
+  finishWorkout, discardWorkout, addExercise, restFor, endWarmup, startCooldown, endCooldown, restartWarmup,
 } from '../lib/workout.js';
 import TimedPhase from '../components/TimedPhase.jsx';
 import { warmupPlan, stretchPlan, planSecs } from '../data/conditioning.js';
 import { beep, buzz, fanfare, notify, keepAwake, unlockAudio } from '../lib/feedback.js';
 import { ExerciseModelMini, ExerciseNotes } from '../components/ExerciseModel.jsx';
 import { Ring, Stepper, Sheet, Meter, confetti, toast } from '../components/ui.jsx';
-import { ChevronDown, Timer, Plus, Check, X, Trophy, Trash2, Info, PersonStanding, Target } from 'lucide-react';
+import { ChevronDown, ChevronUp, Timer, Plus, Check, X, Trophy, Trash2, Info, PersonStanding, Target } from 'lucide-react';
 import { MUSCLES } from '../data/exercises.js';
 
 const PR_LABEL = { weight: 'Weight PR', reps: 'Rep PR', e1rm: 'Strength PR' };
@@ -28,6 +28,7 @@ export default function Workout({ onMinimize, onDone }) {
   const [addOpen, setAddOpen] = useState(false);
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [prFlash, setPrFlash] = useState(null);
+  const [formOpen, setFormOpen] = useState(true);
 
   useEffect(() => {
     keepAwake(true);
@@ -164,6 +165,7 @@ export default function Workout({ onMinimize, onDone }) {
                   {isNewExercise && <div className="label accent" style={{ marginTop: 6 }}>Set up the station now</div>}
                 </div>
               </div>
+              <ExerciseNotes ex={nextEx} />
             </div>
           )}
         </div>
@@ -210,7 +212,7 @@ export default function Workout({ onMinimize, onDone }) {
 
           {sg && sg.mode !== 'add_reps' && (
             <div className={'coach ' + sg.mode}>
-              <span className="label accent">{sg.mode === 'overload' ? 'Overload mode' : sg.mode === 'add_weight' ? 'Go heavier' : 'First session'}</span>
+              <span className="label accent">{sg.mode === 'overload' ? 'Overload mode' : sg.mode === 'add_weight' ? 'Go heavier' : ex.baseline ? 'Benchmark' : 'First session'}</span>
               <b>{sg.headline}</b>
               {sg.tip && <div className="small muted">{sg.tip}</div>}
             </div>
@@ -242,6 +244,16 @@ export default function Workout({ onMinimize, onDone }) {
             <span>Log set {s + 1}</span><span className="metric" style={{ fontSize: 15 }}>REST {restFor(st, entry.exId)}S</span>
           </button>
 
+          {(ex.cues.length > 0 || ex.avoid.length > 0 || ex.note) && (
+            <section className="panel form-panel">
+              <button className="panel-head" onClick={() => setFormOpen((o) => !o)} aria-expanded={formOpen}>
+                <span className="label accent">Form / max the rep</span>
+                {formOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+              </button>
+              {formOpen && <ExerciseNotes ex={ex} />}
+            </section>
+          )}
+
           <div className="set-table">
             {entry.sets.map((x, j) => (
               <div key={j} className={'set-line' + (x.done ? ' done' : '')}>
@@ -257,7 +269,9 @@ export default function Workout({ onMinimize, onDone }) {
             ))}
           </div>
           <div className="row between">
-            <button className="link" onClick={() => setNotesOpen(true)}><Info size={14} /> Form cues</button>
+            {!(a.warmup?.rounds > 0) && totals.done === 0 && st.settings.bagRounds > 0
+              ? <button className="link" onClick={() => { unlockAudio(); restartWarmup(); }}><Target size={14} /> Bag warm-up</button>
+              : <button className="link" onClick={() => setNotesOpen(true)}><Info size={14} /> Form cues</button>}
             <button className="link" onClick={() => startRest(restFor(st, entry.exId))}><Timer size={14} /> Start rest</button>
           </div>
         </div>

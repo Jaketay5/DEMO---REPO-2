@@ -87,6 +87,14 @@ export function suggest(state, exId, nSets) {
   const hist = exerciseHistory(state, exId, state.active?.id);
   const last = hist[hist.length - 1];
   const lo = ex.repMin, hi = ex.repMax;
+  if (!last && ex.baseline) {
+    const b = ex.baseline;
+    return {
+      mode: 'start',
+      headline: `From your log: ${b.w || 'BW'} x ${b.r}. Match it, then build.`,
+      targets: Array.from({ length: nSets }, () => ({ w: ex.equipment === 'bodyweight' ? 0 : b.w, r: b.r })),
+    };
+  }
   if (!last) {
     return {
       mode: 'start',

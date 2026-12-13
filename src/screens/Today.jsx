@@ -132,9 +132,11 @@ export default function Today({ openWorkout, goto }) {
           <MuscleMap values={dm} size={52} />
         </div>
         <ol className="plan-list">
-          {S.warmup && (
-            <li className="cond"><span className="pl-n"><Target size={16} /></span><span className="pl-name">Bag warm-up</span><span className="pl-t">{S.bagRounds}x{Math.round(S.bagWork / 60 * 10) / 10}m</span></li>
-          )}
+          <li className="cond" onClick={S.warmup ? undefined : () => goto('me')}>
+            <span className="pl-n"><Target size={16} /></span>
+            <span className="pl-name">Muay Thai bag warm-up</span>
+            <span className="pl-t">{S.warmup ? `${S.bagRounds}x${Math.round(S.bagWork / 60 * 10) / 10}m` : 'Off'}</span>
+          </li>
           {day.items.map((it, i) => {
             const ex = st.exercises[it.exId];
             if (!ex) return null;

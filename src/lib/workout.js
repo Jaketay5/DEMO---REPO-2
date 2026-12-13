@@ -33,6 +33,9 @@ export const jumpTimer = (sec) => mapActive((a) => ({ ...a, timer: { ...a.timer,
 export function endWarmup(result) {
   mapActive((a) => ({ ...a, phase: 'lift', warmup: result, timer: newTimer() }));
 }
+export function restartWarmup() {
+  mapActive((a) => ({ ...a, phase: 'warmup', timer: newTimer(), restUntil: null }));
+}
 export function startCooldown() {
   mapActive((a) => ({ ...a, phase: 'cooldown', timer: newTimer(), restUntil: null }));
 }
