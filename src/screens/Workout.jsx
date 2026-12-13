@@ -9,8 +9,9 @@ import {
   finishWorkout, discardWorkout, addExercise, restFor, endWarmup, startCooldown, endCooldown, restartWarmup,
 } from '../lib/workout.js';
 import TimedPhase from '../components/TimedPhase.jsx';
+import { RollingClock, ShuffleText, ClickSpark, NumberTicker } from '../components/fx.jsx';
 import { warmupPlan, stretchPlan, planSecs } from '../data/conditioning.js';
-import { beep, buzz, fanfare, notify, keepAwake, unlockAudio } from '../lib/feedback.js';
+import { beep, buzz, fanfare, notify, keepAwake, unlockAudio, speak, spoken } from '../lib/feedback.js';
 import { ExerciseModelMini, ExerciseNotes } from '../components/ExerciseModel.jsx';
 import { Ring, Stepper, Sheet, Meter, confetti, toast } from '../components/ui.jsx';
 import { ChevronDown, ChevronUp, Timer, Plus, Check, X, Trophy, Trash2, Info, PersonStanding, Target } from 'lucide-react';
@@ -45,8 +46,17 @@ export default function Workout({ onMinimize, onDone }) {
     if (restLeft === null) return;
     const s = Math.ceil(restLeft / 1000);
     if (s !== lastBeep.current && s <= 3 && s >= 1) { beep(660, 0.1); buzz([40]); }
+    if (s !== lastBeep.current && s === 10) speak('Ten seconds.');
     if (restLeft <= 0 && lastBeep.current !== 0) {
       beep(1046, 0.35, 0.3); buzz([120, 60, 120]);
+      const cur = getState().active;
+      const en = cur?.entries[cur.cur.e];
+      const nx = en?.sets[cur.cur.s];
+      if (nx) {
+        const name = getState().exercises[en.exId].name;
+        const load = nx.w ? `${nx.w} kilos for ${nx.r}` : `${nx.r} reps`;
+        speak(cur.cur.s === 0 ? `Next up, ${name}. ${load}.` : `Set ${cur.cur.s + 1}. ${load}. Go.`);
+      }
       lastBeep.current = 0;
       skipRest();
       return;
@@ -150,7 +160,7 @@ export default function Workout({ onMinimize, onDone }) {
           <div className="label accent">Rest / {HYPE[(a.cur.e + a.cur.s) % HYPE.length]}</div>
           <div className="rest-ring">
             <Ring pct={restLeft / (a.restTotal * 1000)} size={250} stroke={4} color={restLeft < 10000 ? 'var(--c-danger)' : 'var(--c-accent)'}>
-              <div className={'timer' + (restLeft < 4000 ? ' pulse' : '')}>{fmtClock(restLeft + 999)}</div>
+              <div className={'timer' + (restLeft < 4000 ? ' pulse' : '')}><RollingClock text={fmtClock(restLeft + 999)} /></div>
             </Ring>
           </div>
           <div className="adjust">
@@ -244,9 +254,11 @@ export default function Workout({ onMinimize, onDone }) {
             <Stepper label="Reps" step={1} value={set.r} onChange={(v) => updateSet(e, s, { r: v })} />
           </div>
 
+          <ClickSpark>
           <button className="btn primary xl block split" onClick={check}>
             <span>Log set {s + 1}</span><span className="metric" style={{ fontSize: 15 }}>REST {restFor(st, entry.exId)}S</span>
           </button>
+          </ClickSpark>
 
           {(ex.cues.length > 0 || ex.avoid.length > 0 || ex.note) && (
             <section className="panel form-panel">
@@ -344,11 +356,11 @@ function Summary({ data, onClose }) {
       <h1 className="h1" style={{ fontSize: 64, lineHeight: .9 }}>{prs.length ? `${prs.length} new PR${prs.length > 1 ? 's' : ''}` : 'Workout banked'}</h1>
       <div className="stats3">
         <div><span className="metric">{Math.round((session.end - session.start) / 60000)}</span><span className="label">Min</span></div>
-        <div><span className="metric">{t.sets}</span><span className="label">Sets</span></div>
-        <div><span className="metric">{Math.round(t.volume).toLocaleString()}</span><span className="label">Kg moved</span></div>
+        <div><span className="metric"><NumberTicker value={t.sets} /></span><span className="label">Sets</span></div>
+        <div><span className="metric"><NumberTicker value={Math.round(t.volume)} duration={1200} /></span><span className="label">Kg moved</span></div>
       </div>
       <div className="panel">
-        <div className="panel-head"><span className="metric accent" style={{ fontSize: 28 }}>+{session.xp} XP</span><span className="label">Level {after.level} / {after.title}</span></div>
+        <div className="panel-head"><span className="metric accent" style={{ fontSize: 28 }}>+<NumberTicker value={session.xp} /> XP</span><span className="label">Level {after.level} / {after.title}</span></div>
         <Meter pct={shown} />
         {after.level > before.level && <div className="levelup">Level up / {after.level}</div>}
       </div>
@@ -389,6 +401,22 @@ function Warmup({ a, settings }) {
       timer={a.timer}
       eyebrow="Muay Thai bag warm-up"
       skipLabel="Skip to lifting"
+      announce={(ev, ps) => {
+        const seg = ps.seg;
+        const callText = (c) => c ? (c.say || spoken(c.call)) : '';
+        if (ev === 'seg') {
+          if (seg.kind === 'rest') {
+            const nxt = segs[ps.idx + 1];
+            return `Rest, ${seg.secs} seconds.${nxt?.calls ? ` Next round opens with ${callText(nxt.calls[0])}.` : ''}`;
+          }
+          return `${seg.label}. Fight! ${callText(seg.calls?.[0])}`;
+        }
+        if (ev === 'call') return callText(ps.call);
+        if (ev === 'ten') return 'Ten seconds!';
+        if (ev === 'soon') { const nxt = segs[ps.idx + 1]; return nxt ? `${nxt.label}. Get ready.` : ''; }
+        if (ev === 'done') return 'Time! Warm-up done. Now lift.';
+        return '';
+      }}
       onComplete={(ps) => { endWarmup(result(ps)); toast('Warm-up done. Now lift.', 'good'); }}
       onSkip={(ps) => endWarmup(result(ps))}
       visual={(ps) => ps.seg.kind === 'rest' ? (
@@ -398,7 +426,7 @@ function Warmup({ a, settings }) {
           <ExerciseModelMini ex={BAG_EX(ps.call?.type || 'punch', ps.call?.call)} />
           <div className="grow">
             <div className="label accent">Call</div>
-            <div className="call">{ps.call?.call}</div>
+            <div className="call"><ShuffleText text={ps.call?.call || ''} /></div>
             <div className="muted small">{ps.call?.tip}</div>
             {ps.nextCall && <div className="small" style={{ marginTop: 6 }}><span className="label">Next in <span className="metric">{Math.ceil(ps.nextCall.at - ps.t)}s</span></span> {ps.nextCall.call}</div>}
           </div>
@@ -417,6 +445,11 @@ function Cooldown({ a, exercises, onFinish }) {
       timer={a.timer}
       eyebrow={`Cool-down stretch / ${Math.round(planSecs(segs) / 60)} min`}
       calm
+      announce={(ev, ps) => {
+        if (ev === 'seg') return ps.seg.sub === 'Right side' ? 'Switch sides.' : `${ps.seg.label}. ${ps.seg.stretch.cue}`;
+        if (ev === 'done') return 'Stretch done. Good session.';
+        return '';
+      }}
       skipLabel="End stretch & finish"
       onComplete={(ps) => done(ps, true)}
       onSkip={(ps) => done(ps, ps.el >= planSecs(segs) * 0.8)}
@@ -424,7 +457,7 @@ function Cooldown({ a, exercises, onFinish }) {
         <div className="call-panel">
           <div className="step-no">{String(segs.filter((x, i) => i <= ps.idx && (i === 0 || x.stretch !== segs[i - 1].stretch)).length).padStart(2, '0')}</div>
           <div className="grow">
-            <div className="call">{ps.seg.stretch.name}</div>
+            <div className="call"><ShuffleText text={ps.seg.stretch.name} /></div>
             <div className="muted small">{ps.seg.stretch.cue}</div>
           </div>
         </div>

@@ -17,7 +17,7 @@ export const COMBOS = [
   { call: 'Defence: check · kick back', type: 'kick', tip: 'Lift the shin to check, return a roundhouse.' },
 ];
 
-const BURNOUT = { call: 'BURNOUT: fastest 1-2s', type: 'punch', tip: 'All out. Do not stop until the bell.' };
+const BURNOUT = { call: 'BURNOUT: fastest 1-2s', say: 'Burnout! Fastest one twos. Do not stop.', type: 'punch', tip: 'All out. Do not stop until the bell.' };
 
 const shuffle = (arr, seed) => {
   const a = [...arr];

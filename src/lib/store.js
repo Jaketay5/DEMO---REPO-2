@@ -24,6 +24,7 @@ function defaults() {
       bagWork: 120,
       bagRest: 30,
       stretch: true,
+      voice: true,
     },
     exercises: Object.fromEntries(DEFAULT_EXERCISES.map((e) => [e.id, { ...e }])),
     plan: DEFAULT_PLAN.map((d) => ({ ...d, items: d.items.map((i) => ({ ...i })) })),

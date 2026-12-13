@@ -2,9 +2,10 @@ import { useEffect, useRef } from 'react';
 import { useNow } from '../lib/hooks.js';
 import { fmtClock } from '../lib/date.js';
 import { timerElapsed, pauseTimer, resumeTimer, jumpTimer } from '../lib/workout.js';
-import { beep, buzz } from '../lib/feedback.js';
+import { beep, buzz, speak } from '../lib/feedback.js';
 import { planSecs } from '../data/conditioning.js';
 import { Ring } from './ui.jsx';
+import { RollingClock } from './fx.jsx';
 import { Pause, Play, SkipForward, ArrowRight } from 'lucide-react';
 
 // Drives a list of timed segments from the persisted workout timer.
@@ -24,21 +25,29 @@ export function phaseState(segs, timer, now) {
   return { el, total, idx, seg, t, left: seg.secs - t, call, nextCall, done: el >= total };
 }
 
-export default function TimedPhase({ segs, timer, eyebrow, skipLabel, onComplete, onSkip, visual, calm = false }) {
+export default function TimedPhase({ segs, timer, eyebrow, skipLabel, onComplete, onSkip, visual, calm = false, announce }) {
   const now = useNow(200);
   const ps = phaseState(segs, timer, now);
   const paused = !!timer.pausedAt;
   const marks = useRef({ idx: ps.idx, call: ps.call?.at, sec: Math.ceil(ps.left), fired: false });
+  const say = (ev) => { const t = announce?.(ev, ps); if (t) speak(t); };
+
+  // Opening call-out when the phase starts fresh (not when reopened mid-round).
+  useEffect(() => { if (ps.el < 1.5 && !paused) say('seg'); }, []);
 
   useEffect(() => {
     const m = marks.current;
     if (ps.done) {
-      if (!m.fired) { m.fired = true; beep(1046, 0.4, 0.3); buzz([150, 80, 150]); onComplete(ps); }
+      if (!m.fired) { m.fired = true; beep(1046, 0.4, 0.3); buzz([150, 80, 150]); say('done'); onComplete(ps); }
       return;
     }
-    if (ps.idx !== m.idx) { beep(ps.seg.kind === 'rest' ? 520 : 988, 0.35, 0.3); buzz([120, 60, 120]); }
-    else if (ps.call && ps.call.at !== m.call && ps.call.at > 0) { beep(784, 0.12); buzz([50]); }
     const sec = Math.ceil(ps.left);
+    if (ps.idx !== m.idx) { beep(ps.seg.kind === 'rest' ? 520 : 988, 0.35, 0.3); buzz([120, 60, 120]); say('seg'); }
+    else if (ps.call && ps.call.at !== m.call && ps.call.at > 0) { beep(784, 0.12); buzz([50]); say('call'); }
+    else if (sec !== m.sec && !paused) {
+      if (sec === 10 && ps.seg.secs > 20 && ps.seg.kind === 'work') say('ten');
+      if (sec === 6 && ps.seg.kind === 'rest') say('soon');
+    }
     if (sec !== m.sec && sec <= 3 && sec >= 1 && !paused) beep(660, 0.08);
     m.idx = ps.idx; m.call = ps.call?.at; m.sec = sec;
   }, [ps.idx, ps.call?.at, Math.ceil(ps.left), ps.done]);
@@ -60,7 +69,7 @@ export default function TimedPhase({ segs, timer, eyebrow, skipLabel, onComplete
           <div className="label" style={{ marginTop: 6 }}>{ps.seg.sub}</div>
         </div>
         <Ring pct={ps.left / ps.seg.secs} size={220} stroke={4} color={!calm && !isRest && ps.left < 10 ? 'var(--c-danger)' : isRest ? 'var(--c-text-2)' : 'var(--c-accent)'}>
-          <div className={'timer' + (ps.left < 4 && !paused && !calm ? ' pulse' : '')}>{fmtClock(Math.ceil(ps.left) * 1000)}</div>
+          <div className={'timer' + (ps.left < 4 && !paused && !calm ? ' pulse' : '')}><RollingClock text={fmtClock(Math.ceil(ps.left) * 1000)} /></div>
         </Ring>
       </div>
       {visual?.(ps)}

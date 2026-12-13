@@ -111,6 +111,8 @@ export default function Me() {
         )}
         <label className="setting"><span>5-min stretch after lifting</span>
           <input type="checkbox" checked={s.stretch} onChange={(e) => setS('stretch', e.target.checked)} /></label>
+        <label className="setting"><span>Voice coach (calls combos and next sets over your music)</span>
+          <input type="checkbox" checked={!!s.voice} onChange={(e) => setS('voice', e.target.checked)} /></label>
         <label className="setting"><span>Sounds</span>
           <input type="checkbox" checked={s.sound} onChange={(e) => setS('sound', e.target.checked)} /></label>
         <label className="setting"><span>Notifications</span>
