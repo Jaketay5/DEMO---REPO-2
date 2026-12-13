@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useStore, getState } from '../lib/store.js';
+import { useStore, getState, setState } from '../lib/store.js';
 import { useNow } from '../lib/hooks.js';
 import { fmtClock } from '../lib/date.js';
 import { suggest, sessionTotals } from '../lib/stats.js';
@@ -14,7 +14,7 @@ import { warmupPlan, stretchPlan, planSecs } from '../data/conditioning.js';
 import { beep, buzz, fanfare, notify, keepAwake, unlockAudio, speak, spoken } from '../lib/feedback.js';
 import { ExerciseModelMini, ExerciseNotes } from '../components/ExerciseModel.jsx';
 import { Ring, Stepper, Sheet, Meter, confetti, toast } from '../components/ui.jsx';
-import { ChevronDown, ChevronUp, Timer, Plus, Check, X, Trophy, Trash2, Info, PersonStanding, Target } from 'lucide-react';
+import { ChevronDown, ChevronUp, Timer, Plus, Check, X, Trophy, Trash2, Info, PersonStanding, Target, Volume2, VolumeX } from 'lucide-react';
 import { MUSCLES } from '../data/exercises.js';
 import { paceInfo } from '../lib/pace.js';
 
@@ -132,6 +132,16 @@ export default function Workout({ onMinimize, onDone }) {
             {left <= 0 && <span className="pace behind">Over time</span>}
           </div>
         </div>
+        <button className={'icon-btn' + (st.settings.voice ? '' : ' ghost')} aria-pressed={!!st.settings.voice}
+          aria-label={st.settings.voice ? 'Mute voice coach' : 'Turn on voice coach'}
+          onClick={() => {
+            const on = !st.settings.voice;
+            setState((x) => ({ ...x, settings: { ...x.settings, voice: on } }));
+            if (on) { unlockAudio(); setTimeout(() => speak('Voice coach on.'), 50); } else window.speechSynthesis?.cancel();
+            toast(on ? 'Voice coach on' : 'Voice coach off');
+          }}>
+          {st.settings.voice ? <Volume2 size={20} /> : <VolumeX size={20} color="var(--c-text-3)" />}
+        </button>
         <button className="btn primary sm" onClick={() => setConfirmEnd(true)}>Finish</button>
       </header>
       <Meter pct={totals.done / Math.max(1, totals.all)} thin />
