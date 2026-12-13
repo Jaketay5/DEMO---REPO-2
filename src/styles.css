@@ -237,10 +237,12 @@ button.tag { min-height: 32px; }
 .workout > * { flex-shrink: 0; }
 .w-top { display: flex; align-items: center; gap: var(--s-3); }
 .w-title { font: 700 18px / 1.1 var(--f-display); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.w-clock { display: flex; gap: var(--s-3); align-items: center; font: 500 13px / 1 var(--f-metric); color: var(--c-text-2); margin-top: 3px; }
-.w-clock .left { color: var(--c-accent); }
-.w-clock .left.warn { color: var(--c-text); }
-.w-clock .left.over { color: var(--c-danger); animation: blink 1s infinite; }
+.w-clock { display: flex; gap: var(--s-3); align-items: baseline; margin-top: 4px; }
+.countdown { font: 700 30px / 1 var(--f-metric); font-variant-numeric: tabular-nums; color: var(--c-accent); letter-spacing: -.01em; }
+.countdown.warn { color: var(--c-text); }
+.countdown.over { color: var(--c-danger); animation: blink 1s infinite; }
+.pace { font: 600 11px / 1 var(--f-body); letter-spacing: var(--track-label); text-transform: uppercase; color: var(--c-text-2); }
+.pace.behind { color: var(--c-danger); }
 @keyframes blink { 50% { opacity: .5; } }
 .ex-strip { display: flex; gap: var(--s-1); overflow-x: auto; scrollbar-width: none; margin: 0 calc(-1 * var(--s-4)); padding: 0 var(--s-4); }
 .ex-strip::-webkit-scrollbar { display: none; }

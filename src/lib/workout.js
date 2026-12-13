@@ -1,6 +1,7 @@
 import { getState, setState, uid } from './store.js';
 import { suggest, exerciseHistory, bests, setPRs, addSetToBests, isCapped } from './stats.js';
 import { sessionXP, weekStreak } from './gamify.js';
+import { paceInfo } from './pace.js';
 
 export function startWorkout(dayId) {
   const st = getState();
@@ -23,9 +24,7 @@ export function startWorkout(dayId) {
 const newTimer = () => ({ startedAt: Date.now(), pausedAt: null, offset: 0 });
 
 // Timed phases (bag warm-up, stretch). Clock survives minimising and reloads.
-export function timerElapsed(t, now = Date.now()) {
-  return ((t.pausedAt || now) - t.startedAt - t.offset) / 1000;
-}
+export { timerElapsed } from './timer.js';
 export const pauseTimer = () => mapActive((a) => (a.timer.pausedAt ? a : { ...a, timer: { ...a.timer, pausedAt: Date.now() } }));
 export const resumeTimer = () => mapActive((a) => (!a.timer.pausedAt ? a : { ...a, timer: { ...a.timer, offset: a.timer.offset + Date.now() - a.timer.pausedAt, pausedAt: null } }));
 export const jumpTimer = (sec) => mapActive((a) => ({ ...a, timer: { ...a.timer, offset: a.timer.offset - sec * 1000 } }));
@@ -82,12 +81,21 @@ export function completeSet(e, si, { w, r }) {
   const later = entries[e].sets;
   for (let j = si + 1; j < later.length; j++) if (!later[j].done && (later[j].w === '' || later[j].w === undefined)) later[j] = { ...later[j], w: set.w };
   const cur = nextCursor(entries, { e, s: si });
-  const rest = cur ? restFor(st, en.exId) : 0;
+  let rest = cur ? restFor(st, en.exId) : 0;
+  // Behind the countdown? Trim this rest (max 30 s, never under 45 s) to claw time back.
+  let cut = 0;
+  if (cur && st.settings.paceRest && rest > 45) {
+    const { delta, setsLeft } = paceInfo(st, { ...a, entries, restUntil: null });
+    if (delta !== null && delta < 0 && setsLeft) {
+      cut = Math.min(30, rest - 45, Math.ceil(-delta / 1000 / setsLeft / 5) * 5);
+      rest -= cut;
+    }
+  }
   setState((s) => ({
     ...s,
     active: { ...a, entries, cur: cur ? { e: cur.e, s: cur.s } : a.cur, restUntil: cur && s.settings.autoRest ? Date.now() + rest * 1000 : null, restTotal: rest, allDone: !cur },
   }));
-  return { prs, next: cur };
+  return { prs, next: cur, cut, rest };
 }
 
 export function uncompleteSet(e, si) {

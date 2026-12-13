@@ -3,7 +3,7 @@ import { DEFAULT_EXERCISES, DEFAULT_PLAN } from '../data/exercises.js';
 import { BENCHMARK_SESSIONS } from '../data/benchmark.js';
 
 const KEY = 'repforge:v1';
-const VERSION = 2;
+const VERSION = 3;
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -14,7 +14,8 @@ function defaults() {
       unit: 'kg',
       machineMax: 77,
       weeklyGoal: 3,
-      sessionGoalMin: 60,
+      sessionGoalMin: 40,
+      paceRest: true,
       sound: true,
       notifications: false,
       autoRest: true,
@@ -56,6 +57,9 @@ function load() {
 const NOTE_FIELDS = ['cues', 'avoid', 'note', 'link', 'repMin', 'repMax', 'rest', 'baseline'];
 function migrate(st, from) {
   if (from >= VERSION) return st;
+  // v3: 40-minute countdown sessions
+  if (from < 3 && st.settings.sessionGoalMin === 60) st = { ...st, settings: { ...st.settings, sessionGoalMin: 40 } };
+  if (from >= 2) return { ...st, version: VERSION };
   const exercises = { ...st.exercises };
   for (const d of DEFAULT_EXERCISES) {
     if (!exercises[d.id]) continue;

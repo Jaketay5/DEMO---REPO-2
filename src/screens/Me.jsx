@@ -68,7 +68,7 @@ export default function Me() {
           <span className="tag"><Dumbbell size={14} /> {finishedSessions(st).length} workouts</span>
         </div>
       </section>
-      <div className="small muted">XP: {XP.set} per set / {XP.pr} per PR / {XP.finish} per workout / {XP.bagRound} per bag round / {XP.stretch} per stretch / {XP.onTime} bonus inside your time goal / {XP.photo} per photo / streak multiplier up to +50%.</div>
+      <div className="small muted">XP: {XP.set} per set / {XP.pr} per PR / {XP.finish} per workout / {XP.bagRound} per bag round / {XP.stretch} per stretch / {XP.onTime} bonus for beating the clock / {XP.photo} per photo / streak multiplier up to +50%.</div>
 
       <div className="section-title"><h2 className="h2">Badges</h2><span className="label metric">{ach.filter((a) => a.done).length}/{ach.length}</span></div>
       <div className="badges">
@@ -91,8 +91,10 @@ export default function Me() {
           <input inputMode="decimal" value={s.machineMax} onChange={(e) => setS('machineMax', Number(e.target.value) || 0)} /></label>
         <label className="setting"><span>Workouts per week goal</span>
           <input inputMode="numeric" value={s.weeklyGoal} onChange={(e) => setS('weeklyGoal', Math.max(1, Number(e.target.value) || 1))} /></label>
-        <label className="setting"><span>Session time goal (min)</span>
-          <input inputMode="numeric" value={s.sessionGoalMin} onChange={(e) => setS('sessionGoalMin', Math.max(10, Number(e.target.value) || 60))} /></label>
+        <label className="setting"><span>Session countdown (min)</span>
+          <input inputMode="numeric" value={s.sessionGoalMin} onChange={(e) => setS('sessionGoalMin', Math.max(10, Number(e.target.value) || 40))} /></label>
+        <label className="setting sub"><span>Trim rests when behind the clock</span>
+          <input type="checkbox" checked={!!s.paceRest} onChange={(e) => setS('paceRest', e.target.checked)} /></label>
         <label className="setting"><span>Auto-start rest after each set</span>
           <input type="checkbox" checked={s.autoRest} onChange={(e) => setS('autoRest', e.target.checked)} /></label>
         <label className="setting"><span>Bag warm-up before lifting</span>

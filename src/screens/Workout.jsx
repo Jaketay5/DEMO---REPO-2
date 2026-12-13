@@ -15,6 +15,7 @@ import { ExerciseModelMini, ExerciseNotes } from '../components/ExerciseModel.js
 import { Ring, Stepper, Sheet, Meter, confetti, toast } from '../components/ui.jsx';
 import { ChevronDown, ChevronUp, Timer, Plus, Check, X, Trophy, Trash2, Info, PersonStanding, Target } from 'lucide-react';
 import { MUSCLES } from '../data/exercises.js';
+import { paceInfo } from '../lib/pace.js';
 
 const PR_LABEL = { weight: 'Weight PR', reps: 'Rep PR', e1rm: 'Strength PR' };
 const HYPE = ['Light work.', 'Next one.', 'Keep the pace.', 'Locked in.', "Don't sit down.", 'Breathe. Reset. Go.', 'Stay hungry.'];
@@ -72,8 +73,9 @@ export default function Workout({ onMinimize, onDone }) {
   const ex = st.exercises[entry?.exId];
   const set = entry?.sets[s];
   const elapsed = now - a.start;
-  const goalMs = st.settings.sessionGoalMin * 60000;
-  const left = goalMs - elapsed;
+  const pace = paceInfo(st, a, now);
+  const left = pace.left;
+  const behind = pace.delta !== null && pace.delta < -15000;
   const totals = a.entries.reduce((acc, en) => { acc.all += en.sets.length; acc.done += en.sets.filter((x) => x.done).length; return acc; }, { all: 0, done: 0 });
   const sg = ex ? suggest(st, entry.exId, entry.sets.length) : null;
   const ghost = sg?.ghost?.[s];
@@ -84,6 +86,7 @@ export default function Workout({ onMinimize, onDone }) {
     const res = completeSet(e, s, { w: set.w, r: set.r });
     beep(880, 0.08);
     buzz([30]);
+    if (res.cut) toast(`Behind the clock. Rest cut to ${res.rest}s.`, 'bad');
     if (res.prs.length) {
       fanfare(); confetti(90); buzz([80, 40, 80, 40, 160]);
       setPrFlash({ name: ex.name, label: PR_LABEL[res.prs[0]], w: set.w, r: set.r });
@@ -109,13 +112,14 @@ export default function Workout({ onMinimize, onDone }) {
     <div className="workout">
       <header className="w-top">
         <button className="icon-btn" onClick={onMinimize} aria-label="Minimize"><ChevronDown size={22} /></button>
-        <div className="grow">
+        <div className="grow" style={{ minWidth: 0 }}>
           <div className="w-title">{a.title}</div>
           <div className="w-clock">
-            <span className="row gap-sm"><Timer size={14} />{fmtClock(elapsed)}</span>
-            <span className={'left' + (left < 0 ? ' over' : left < 10 * 60000 ? ' warn' : '')}>
-              {left >= 0 ? `${fmtClock(left)} LEFT` : `${fmtClock(left)} OVER`}
-            </span>
+            <span className={'countdown' + (left < 0 ? ' over' : left < 5 * 60000 ? ' warn' : '')}>{left < 0 ? '+' : ''}{fmtClock(Math.abs(left))}</span>
+            {pace.delta !== null && left > 0 && (
+              <span className={'pace' + (behind ? ' behind' : '')}>{behind ? `Behind ${fmtClock(-pace.delta)}` : 'On pace'}</span>
+            )}
+            {left <= 0 && <span className="pace behind">Over time</span>}
           </div>
         </div>
         <button className="btn primary sm" onClick={() => setConfirmEnd(true)}>Finish</button>

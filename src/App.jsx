@@ -4,7 +4,7 @@ import { useNow } from './lib/hooks.js';
 import { fmtClock, weekKey, isoWeekNumber } from './lib/date.js';
 import { allStalls } from './lib/stats.js';
 import { achievements } from './lib/gamify.js';
-import { notify } from './lib/feedback.js';
+import { notify, beep, buzz } from './lib/feedback.js';
 import Today from './screens/Today.jsx';
 import Workout from './screens/Workout.jsx';
 import Plan from './screens/Plan.jsx';
@@ -66,6 +66,23 @@ export default function App() {
     }
   }, [st.sessions.length, st.photos.length]);
 
+  // Countdown alerts at 10 min, 5 min and time-up
+  const goalMin = st.settings.sessionGoalMin;
+  const alerted = useRef(null);
+  useEffect(() => {
+    const a = st.active;
+    if (!a) return;
+    const minsLeft = (a.start + goalMin * 60000 - now) / 60000;
+    const mark = minsLeft <= 0 ? 0 : minsLeft <= 5 ? 5 : minsLeft <= 10 ? 10 : null;
+    if (mark === null || alerted.current === `${a.id}:${mark}`) return;
+    if (alerted.current === null && mark !== null && minsLeft < mark - 0.1) { alerted.current = `${a.id}:${mark}`; return; } // reopened late: no stale alarm
+    alerted.current = `${a.id}:${mark}`;
+    beep(mark === 0 ? 523 : 784, 0.3, 0.25); buzz(mark === 0 ? [200, 80, 200, 80, 200] : [120, 60, 120]);
+    const msg = mark === 0 ? `${goalMin} minutes up. Last set, then stretch.` : `${mark} minutes left.`;
+    toast(msg, mark === 0 ? 'bad' : undefined);
+    if (document.hidden) notify(msg, a.title, 'clock');
+  }, [now]);
+
   const goto = (t, s) => { setTab(t); setSub(s || null); window.scrollTo(0, 0); };
   const a = st.active;
   const restLeft = a?.restUntil ? a.restUntil - now : 0;
@@ -82,7 +99,7 @@ export default function App() {
       {a && !wOpen && (
         <button className="resume-bar" onClick={() => setWOpen(true)}>
           <span className="row gap-sm"><ChevronUp size={18} /> {restLeft > 0 ? 'Resting' : 'Resume'} / {a.title}</span>
-          <span className="metric">{restLeft > 0 ? fmtClock(restLeft + 999) : fmtClock(now - a.start)}</span>
+          <span className="metric">{restLeft > 0 ? fmtClock(restLeft + 999) : fmtClock(a.start + st.settings.sessionGoalMin * 60000 - now)}</span>
         </button>
       )}
 

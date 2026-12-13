@@ -10,6 +10,7 @@ import PhotoCheckin from '../components/PhotoCheckin.jsx';
 import { Ring, Meter } from '../components/ui.jsx';
 import { startWorkout } from '../lib/workout.js';
 import { unlockAudio } from '../lib/feedback.js';
+import { planMinutes } from '../lib/pace.js';
 
 export default function Today({ openWorkout, goto }) {
   const st = useStore();
@@ -34,8 +35,8 @@ export default function Today({ openWorkout, goto }) {
   const dm = dayMuscles(st, day);
   const primaries = Object.entries(dm).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([m]) => m);
   const S = st.settings;
-  const bagMin = S.warmup ? Math.round((S.bagRounds * S.bagWork + (S.bagRounds - 1) * S.bagRest) / 60) : 0;
-  const estMin = Math.round(day.items.reduce((a, it) => a + it.sets * (0.75 + (st.exercises[it.exId]?.rest || 90) / 60), 0)) + bagMin + (S.stretch ? 5 : 0);
+  const estMin = planMinutes(st, day);
+  const over = estMin - S.sessionGoalMin;
   const isNext = day.id === nextDay(st).id;
 
   const go = () => {
@@ -119,7 +120,7 @@ export default function Today({ openWorkout, goto }) {
               <button key={d.id} className={d.id === day.id ? 'on' : ''} onClick={() => setDayId(d.id)}>{d.code}</button>
             ))}
           </div>
-          <span className="label metric">~{estMin} min</span>
+          <span className={'label metric' + (over > 0 ? ' danger' : ' accent')}>{S.sessionGoalMin} min clock</span>
         </div>
         <div className="hero-body">
           <div className="grow">
@@ -154,6 +155,9 @@ export default function Today({ openWorkout, goto }) {
             <li className="cond"><span className="pl-n"><PersonStanding size={16} /></span><span className="pl-name">Cool-down stretch</span><span className="pl-t">5m</span></li>
           )}
         </ol>
+        {over > 0 && !st.active && (
+          <div className="small muted">At normal rests this day runs ~{estMin} min. The clock trims rests by up to 30s when you fall behind.</div>
+        )}
         <button className="btn primary block xl split" onClick={go}>
           <span>{st.active ? 'Resume workout' : `Start ${day.code}`}</span><ArrowRight size={20} />
         </button>
