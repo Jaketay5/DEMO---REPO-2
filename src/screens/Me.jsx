@@ -1,10 +1,10 @@
 import { useStore, setState, resetAll, replaceState, getState } from '../lib/store.js';
 import { totalXP, levelInfo, achievements, weekStreak, XP } from '../lib/gamify.js';
 import { finishedSessions } from '../lib/stats.js';
-import { enableNotifications, notify } from '../lib/feedback.js';
+import { enableNotifications, notify, speak, beep, unlockAudio, applySoundMode } from '../lib/feedback.js';
 import { Meter, toast } from '../components/ui.jsx';
 import { ICONS } from '../design/icons.js';
-import { Flame, Dumbbell, Medal, Download, Upload } from 'lucide-react';
+import { Flame, Dumbbell, Medal, Download, Upload, Volume2 } from 'lucide-react';
 
 export default function Me() {
   const st = useStore();
@@ -111,8 +111,19 @@ export default function Me() {
         )}
         <label className="setting"><span>5-min stretch after lifting</span>
           <input type="checkbox" checked={s.stretch} onChange={(e) => setS('stretch', e.target.checked)} /></label>
-        <label className="setting"><span>Voice coach (calls combos and next sets over your music)</span>
+        <label className="setting"><span>Voice coach (calls combos and next sets)</span>
           <input type="checkbox" checked={!!s.voice} onChange={(e) => setS('voice', e.target.checked)} /></label>
+        <div className="setting sub" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8, padding: '12px 0 12px 16px' }}>
+          <span>Sound mode</span>
+          <div className="seg full">
+            <button className={s.soundMode !== 'loud' ? 'on' : ''} onClick={() => { setS('soundMode', 'mix'); setTimeout(applySoundMode, 0); }}>Mix with music</button>
+            <button className={s.soundMode === 'loud' ? 'on' : ''} onClick={() => { setS('soundMode', 'loud'); setTimeout(applySoundMode, 0); }}>Always audible</button>
+          </div>
+          <span className="small muted">{s.soundMode === 'loud'
+            ? 'Plays even with the silent switch on. iPhone may pause Spotify while the app is making sound.'
+            : 'Plays over Spotify. iPhone mutes it when the silent switch is on, so flip the switch to ring.'}</span>
+          <button className="btn sm" onClick={() => { unlockAudio(); beep(880, 0.15); speak('Voice coach check. Jab, cross, hook.', { force: true }); }}><Volume2 size={16} /> Test voice</button>
+        </div>
         <label className="setting"><span>Sounds</span>
           <input type="checkbox" checked={s.sound} onChange={(e) => setS('sound', e.target.checked)} /></label>
         <label className="setting"><span>Notifications</span>

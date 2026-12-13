@@ -9,7 +9,7 @@ import MuscleMap from '../components/MuscleMap.jsx';
 import PhotoCheckin from '../components/PhotoCheckin.jsx';
 import { Ring, Meter } from '../components/ui.jsx';
 import { startWorkout } from '../lib/workout.js';
-import { unlockAudio } from '../lib/feedback.js';
+import { unlockAudio, speak } from '../lib/feedback.js';
 import { planMinutes } from '../lib/pace.js';
 
 export default function Today({ openWorkout, goto }) {
@@ -41,6 +41,7 @@ export default function Today({ openWorkout, goto }) {
 
   const go = () => {
     unlockAudio();
+    if (!st.active && !S.warmup) speak("Let's work.");
     if (!st.active) startWorkout(day.id);
     openWorkout();
   };
@@ -158,9 +159,7 @@ export default function Today({ openWorkout, goto }) {
         {over > 0 && !st.active && (
           <div className="small muted">At normal rests this day runs ~{estMin} min. The clock trims rests by up to 30s when you fall behind.</div>
         )}
-        <button className="btn primary block xl split" onClick={go}>
-          <span>{st.active ? 'Resume workout' : `Start ${day.code}`}</span><ArrowRight size={20} />
-        </button>
+
       </section>
 
       <section className="panel">
@@ -195,6 +194,13 @@ export default function Today({ openWorkout, goto }) {
             })}
           </div>
         </section>
+      )}
+
+      {!st.active && (
+        <button className="resume-bar start-bar" onClick={go}>
+          <span className="start-txt"><b>Start {day.code}</b> / {day.title}</span>
+          <ArrowRight size={20} />
+        </button>
       )}
 
       {photoOpen && <PhotoCheckin onClose={() => setPhotoOpen(false)} lastBodyweight={lastBw} />}

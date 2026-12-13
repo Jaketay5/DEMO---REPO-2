@@ -1,24 +1,29 @@
 import { getState } from './store.js';
 
 let ctx;
-// Audio Session API (Safari 16.4+): 'ambient' mixes with Spotify etc. instead of stopping it;
-// 'transient' briefly lowers the music while the coach talks, then lets it come back up.
-const setSession = (type) => { try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch {} };
+// Audio Session API (Safari 16.4+).
+//  mix:  'ambient'  - plays alongside Spotify, but iPhone mutes it when the silent switch is on.
+//  loud: 'playback' - plays even on silent, but iPhone may pause other music.
+export function applySoundMode() {
+  const type = getState().settings.soundMode === 'loud' ? 'playback' : 'ambient';
+  try { if (navigator.audioSession && navigator.audioSession.type !== type) navigator.audioSession.type = type; } catch {}
+}
 
 let speechUnlocked = false;
 export function unlockAudio() {
-  setSession('ambient');
+  applySoundMode();
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
   } catch {}
-  // iOS only lets speech start from a tap; a silent utterance during a tap unlocks it for later.
+  // iOS only lets speech start from a tap: speaking once inside a tap unlocks it for later.
   if (!speechUnlocked && 'speechSynthesis' in window) {
     speechUnlocked = true;
-    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch {}
+    try { const u = new SpeechSynthesisUtterance('.'); u.volume = 0.01; u.rate = 2; keep = u; window.speechSynthesis.speak(u); } catch {}
   }
 }
 
+let keep = null; // iOS can garbage-collect a playing utterance and cut it off; hold a reference.
 let voice;
 function pickVoice() {
   if (voice !== undefined) return voice;
@@ -34,20 +39,22 @@ export const spoken = (t) => String(t)
   .replace(/\s*·\s*/g, ', ').replace(/:\s*/g, ', ').replace(/\bL\b/g, 'left').replace(/\bR\b/g, 'right')
   .replace(/1-2s\b/g, 'one twos').replace(/\(([^)]*)\)/g, '').replace(/\s+/g, ' ').trim();
 
-export function speak(text, { interrupt = true } = {}) {
+export function speak(text, { force = false } = {}) {
   const s = getState().settings;
-  if (!s.voice || !text || !('speechSynthesis' in window)) return;
+  if ((!s.voice && !force) || !text || !('speechSynthesis' in window)) return;
   try {
     const synth = window.speechSynthesis;
-    if (interrupt) synth.cancel();
     const u = new SpeechSynthesisUtterance(text);
     const v = pickVoice();
     if (v) u.voice = v;
     u.lang = v?.lang || 'en-US';
-    u.rate = 1.08;
-    setSession('transient');
-    u.onend = u.onerror = () => setTimeout(() => { if (!synth.speaking) setSession('ambient'); }, 150);
-    synth.speak(u);
+    u.rate = 1.05;
+    u.volume = 1;
+    keep = u;
+    synth.resume(); // iOS sometimes leaves the queue paused
+    // iOS drops an utterance queued in the same tick as cancel(); give it a beat.
+    if (synth.speaking || synth.pending) { synth.cancel(); setTimeout(() => synth.speak(u), 90); }
+    else synth.speak(u);
   } catch {}
 }
 

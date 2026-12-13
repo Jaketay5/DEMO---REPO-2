@@ -395,3 +395,6 @@ input[type='range'].range { padding: 0; min-height: var(--touch); border: 0; bac
 @media (prefers-reduced-motion: reduce) { .roll-strip { transition: none; } }
 
 .w-top .icon-btn.ghost { border-color: transparent; }
+.start-bar { min-height: 60px; }
+.start-bar .start-txt { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-bar b { font-weight: 700; }
