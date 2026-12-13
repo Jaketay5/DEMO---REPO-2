@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { COLOR, hex } from '../design/tokens.js';
+import { comboKeys } from './strikes.js';
 
 const SKIN = 0x8e8e8a; // monochrome figure
 
@@ -264,6 +265,14 @@ export function highlight(man, muscles, primary) {
 }
 
 // ---------- Scene ----------
+// Bag combo: real strike sequence, seen from the fighter's lead side so punches read clearly.
+export function comboAnim(call) {
+  return {
+    root: { pos: [0, 0.93, 0], rot: [0, 0, 0] }, props: [{ bag: true }], gear: 'gloves',
+    cam: [3.1, 1.5, -0.75], look: [0, 0.95, 0.33], keys: comboKeys(call),
+  };
+}
+
 export function createViewer(canvas, { interactive = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -333,15 +342,15 @@ export function createViewer(canvas, { interactive = false } = {}) {
   }
 
   function setAnim(name, muscles = {}) {
-    anim = ANIMS[name] || ANIMS.lateral_raise;
+    anim = String(name).startsWith('combo:') ? comboAnim(name.slice(6)) : ANIMS[name] || ANIMS.lateral_raise;
     clearProps();
     for (const p of anim.props || []) {
       if (p.rack) continue;
       if (p.bag) {
         const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.0, 24), new THREE.MeshStandardMaterial({ color: 0x262626, roughness: 0.75 }));
-        bag.position.set(0, 1.15, 0.72);
+        bag.position.set(0, 1.15, 0.66);
         const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.45, 6), propMat);
-        chain.position.set(0, 1.87, 0.72);
+        chain.position.set(0, 1.87, 0.66);
         propGroup.add(bag, chain);
         continue;
       }
@@ -357,7 +366,7 @@ export function createViewer(canvas, { interactive = false } = {}) {
     rails.visible = !!(anim.props || []).some((p) => p.rack);
     const r = anim.root;
     man.root.position.set(...r.pos);
-    man.root.rotation.set(D(r.rot[0]), 0, D(r.rot[1] || 0));
+    man.root.rotation.set(D(r.rot[0]), D(r.rot[2] || 0), D(r.rot[1] || 0));
     const gear = anim.gear;
     gloves.forEach((g) => (g.visible = gear === 'gloves'));
     dbs.L.visible = gear === 'db' || gear === 'dbL';
@@ -388,7 +397,30 @@ export function createViewer(canvas, { interactive = false } = {}) {
   const lerp = (a, b, t) => (a === undefined ? 0 : a + ((b ?? a) - a) * t);
   const lerpArr = (a, b, t, n) => Array.from({ length: n }, (_, i) => lerp(a?.[i] ?? 0, b?.[i] ?? a?.[i] ?? 0, t));
 
+  function poseKeys(t) {
+    const keys = anim.keys;
+    const total = keys.reduce((x, k) => x + k.d, 0);
+    let u = t % total, i = 0;
+    while (u > keys[i].d) { u -= keys[i].d; i++; }
+    const A = keys[i].p, B = keys[(i + 1) % keys.length].p;
+    const e = u / keys[i].d;
+    const p = e * e * (3 - 2 * e);
+    for (const [side, s] of [['l', man.L], ['r', man.R]]) {
+      const S = lerpArr(A[side + 'S'], B[side + 'S'], p, 3);
+      s.shoulder.rotation.set(D(S[0]), D(S[2]), D(S[1]));
+      s.elbow.rotation.x = D(lerp(A[side + 'E'], B[side + 'E'], p));
+      const H = lerpArr(A[side + 'H'], B[side + 'H'], p, 2);
+      s.hip.rotation.set(D(H[0]), 0, D(H[1]));
+      s.knee.rotation.x = D(lerp(A[side + 'K'], B[side + 'K'], p));
+    }
+    man.spine.rotation.set(D(lerp(A.spine || 0, B.spine || 0, p)), D(lerp(A.twist || 0, B.twist || 0, p)), 0);
+    man.neck.rotation.set(D(lerp(A.neck || 0, B.neck || 0, p)), D(-lerp(A.twist || 0, B.twist || 0, p) * 0.6), 0);
+    man.root.position.y = anim.root.pos[1] + lerp(A.dy || 0, B.dy || 0, p);
+  }
+
   function pose(t) {
+    if (anim.keys) return poseKeys(t);
+    man.spine.rotation.y = 0; man.neck.rotation.y = 0;
     const { a, b } = anim;
     const dur = anim.dur || 2.4;
     const phase = (t / dur) % 1;

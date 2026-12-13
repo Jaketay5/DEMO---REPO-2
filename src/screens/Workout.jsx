@@ -387,7 +387,7 @@ function Summary({ data, onClose }) {
   );
 }
 
-const BAG_EX = (type, call) => ({ id: 'bag_' + type, anim: 'bag_' + type, name: call, primary: [], secondary: [], cues: [], avoid: [], link: '', note: '' });
+const BAG_EX = (type, call) => ({ id: 'bag_' + (call || type), anim: 'combo:' + (call || 'Jab · Cross'), name: call, primary: [], secondary: [], cues: [], avoid: [], link: '', note: '' });
 
 function Warmup({ a, settings }) {
   const segs = useMemo(() => warmupPlan(settings, a.start), [settings.bagRounds, settings.bagWork, settings.bagRest, a.start]);
