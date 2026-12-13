@@ -6,8 +6,10 @@ import { suggest, sessionTotals } from '../lib/stats.js';
 import { totalXP, levelInfo } from '../lib/gamify.js';
 import {
   completeSet, uncompleteSet, updateSet, setCursor, adjustRest, skipRest, startRest, addSet, removeSet,
-  finishWorkout, discardWorkout, addExercise, restFor,
+  finishWorkout, discardWorkout, addExercise, restFor, endWarmup, startCooldown, endCooldown,
 } from '../lib/workout.js';
+import TimedPhase from '../components/TimedPhase.jsx';
+import { warmupPlan, stretchPlan, planSecs } from '../data/conditioning.js';
 import { beep, buzz, fanfare, notify, keepAwake, unlockAudio } from '../lib/feedback.js';
 import { ExerciseModelMini, ExerciseNotes } from '../components/ExerciseModel.jsx';
 import { Ring, Stepper, Sheet, confetti, toast } from '../components/ui.jsx';
@@ -94,7 +96,10 @@ export default function Workout({ onMinimize, onDone }) {
     setSummary(res);
   };
 
-  const resting = restLeft !== null && restLeft > 0;
+  const phase = a.phase || 'lift';
+  const resting = phase === 'lift' && restLeft !== null && restLeft > 0;
+  const stretchOn = st.settings.stretch;
+  const goStretch = () => { unlockAudio(); startCooldown(); };
   const nextEx = st.exercises[a.entries[a.cur.e]?.exId];
   const isNewExercise = resting && a.cur.s === 0;
 
@@ -115,7 +120,7 @@ export default function Workout({ onMinimize, onDone }) {
       </header>
       <div className="w-progress"><i style={{ width: (totals.done / Math.max(1, totals.all)) * 100 + '%' }} /></div>
 
-      <div className="ex-strip">
+      {phase === 'lift' && <div className="ex-strip">
         {a.entries.map((en, i) => {
           const x = st.exercises[en.exId];
           const d = en.sets.filter((y) => y.done).length;
@@ -128,9 +133,13 @@ export default function Workout({ onMinimize, onDone }) {
           );
         })}
         <button className="ex-pill add" onClick={() => setAddOpen(true)}>＋ Exercise</button>
-      </div>
+      </div>}
 
-      {resting ? (
+      {phase === 'warmup' ? (
+        <Warmup a={a} settings={st.settings} />
+      ) : phase === 'cooldown' ? (
+        <Cooldown a={a} exercises={st.exercises} onFinish={finish} />
+      ) : resting ? (
         <div className="rest">
           <div className="eyebrow">Rest · {HYPE[(a.cur.e + a.cur.s) % HYPE.length]}</div>
           <Ring pct={restLeft / (a.restTotal * 1000)} size={230} stroke={14} color={restLeft < 10000 ? 'var(--hot)' : 'var(--accent)'}>
@@ -160,8 +169,13 @@ export default function Workout({ onMinimize, onDone }) {
           <div className="big-emoji">🏁</div>
           <h2 className="h2">Every set done.</h2>
           <p className="muted">{totals.done} sets in {fmtClock(elapsed)}. Bank it.</p>
-          <button className="btn primary block xl" onClick={finish}>Finish & collect XP</button>
-          <button className="btn ghost block" onClick={() => setAddOpen(true)}>Add a finisher</button>
+          {stretchOn ? (
+            <>
+              <button className="btn primary block xl" onClick={goStretch}>🧘 Start 5-min stretch</button>
+              <button className="btn ghost block" onClick={finish}>Skip stretch & finish</button>
+            </>
+          ) : <button className="btn primary block xl" onClick={finish}>Finish & collect XP</button>}
+          <button className="link" onClick={() => setAddOpen(true)}>Add a finisher</button>
         </div>
       ) : (
         <div className="focus">
@@ -257,7 +271,8 @@ export default function Workout({ onMinimize, onDone }) {
       {confirmEnd && (
         <Sheet title="End workout?" onClose={() => setConfirmEnd(false)}>
           <p className="muted">{totals.done} of {totals.all} sets done. Unfinished sets are dropped.</p>
-          <button className="btn primary block" onClick={() => { setConfirmEnd(false); finish(); }}>Finish & save</button>
+          {stretchOn && phase === 'lift' && <button className="btn primary block" onClick={() => { setConfirmEnd(false); goStretch(); }}>🧘 Stretch, then finish</button>}
+          <button className={'btn block ' + (stretchOn && phase === 'lift' ? 'ghost' : 'primary')} onClick={() => { setConfirmEnd(false); finish(); }}>Finish & save now</button>
           <button className="btn danger block" onClick={() => { if (confirm('Discard this whole workout?')) { discardWorkout(); onDone(); } }}>Discard workout</button>
         </Sheet>
       )}
@@ -298,6 +313,12 @@ function Summary({ data, onClose }) {
         <div className="xpbar"><i style={{ width: shown * 100 + '%' }} /></div>
         {after.level > before.level && <div className="levelup">⬆️ LEVEL UP → {after.level}</div>}
       </div>
+      {(session.warmup || session.cooldown) && (
+        <div className="card row gap">
+          {session.warmup?.rounds > 0 && <span className="chip hot">🥊 {session.warmup.rounds} bag round{session.warmup.rounds > 1 ? 's' : ''} · +{session.warmup.rounds * 15} XP</span>}
+          {session.cooldown?.complete && <span className="chip on">🧘 Stretch done · +40 XP</span>}
+        </div>
+      )}
       {prs.length > 0 && (
         <div className="card">
           <b>Records</b>
@@ -312,5 +333,63 @@ function Summary({ data, onClose }) {
       )}
       <button className="btn primary block xl" onClick={onClose}>Done</button>
     </div>
+  );
+}
+
+const BAG_EX = (type, call) => ({ id: 'bag_' + type, anim: 'bag_' + type, name: call, primary: [], secondary: [], cues: [], avoid: [], link: '', note: '' });
+
+function Warmup({ a, settings }) {
+  const segs = useMemo(() => warmupPlan(settings, a.start), [settings.bagRounds, settings.bagWork, settings.bagRest, a.start]);
+  const result = (ps) => {
+    const rounds = segs.filter((sg, i) => sg.kind === 'work' && (i < ps.idx || ps.done || (i === ps.idx && ps.t >= sg.secs / 2))).length;
+    return { rounds, secs: Math.round(ps.el) };
+  };
+  return (
+    <TimedPhase
+      segs={segs}
+      timer={a.timer}
+      eyebrow="🥊 Muay Thai bag warm-up"
+      skipLabel="Skip to lifting →"
+      onComplete={(ps) => { endWarmup(result(ps)); toast('Warm-up done. Now lift. 💪', 'good'); }}
+      onSkip={(ps) => endWarmup(result(ps))}
+      visual={(ps) => ps.seg.kind === 'rest' ? (
+        <div className="call-card rest"><b>Breathe.</b><span className="muted small">Shake out the arms, bounce on your toes.</span></div>
+      ) : (
+        <div className="call-card">
+          <ExerciseModelMini ex={BAG_EX(ps.call?.type || 'punch', ps.call?.call)} />
+          <div className="grow">
+            <div className="eyebrow">Call</div>
+            <div className="call">{ps.call?.call}</div>
+            <div className="muted small">{ps.call?.tip}</div>
+            {ps.nextCall && <div className="small" style={{ marginTop: 4 }}>Next in {Math.ceil(ps.nextCall.at - ps.t)}s: <b>{ps.nextCall.call}</b></div>}
+          </div>
+        </div>
+      )}
+    />
+  );
+}
+
+function Cooldown({ a, exercises, onFinish }) {
+  const segs = useMemo(() => stretchPlan(exercises, a.entries, { didBag: !!a.warmup?.rounds }), [a.id]);
+  const done = (ps, complete) => { endCooldown({ complete, secs: Math.round(ps.el) }); onFinish(); };
+  return (
+    <TimedPhase
+      segs={segs}
+      timer={a.timer}
+      eyebrow={`🧘 Cool-down stretch · ${Math.round(planSecs(segs) / 60)} min`}
+      calm
+      skipLabel="End stretch & finish"
+      onComplete={(ps) => done(ps, true)}
+      onSkip={(ps) => done(ps, ps.el >= planSecs(segs) * 0.8)}
+      visual={(ps) => (
+        <div className="call-card">
+          <div className="stretch-emoji">{ps.seg.stretch.emoji}</div>
+          <div className="grow">
+            <div className="call">{ps.seg.stretch.name}</div>
+            <div className="muted small">{ps.seg.stretch.cue}</div>
+          </div>
+        </div>
+      )}
+    />
   );
 }

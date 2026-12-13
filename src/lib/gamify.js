@@ -1,7 +1,7 @@
 import { weekStart, DAY } from './date.js';
 import { finishedSessions, sessionTotals } from './stats.js';
 
-export const XP = { set: 10, pr: 50, finish: 100, photo: 75, onTime: 50 };
+export const XP = { set: 10, pr: 50, finish: 100, photo: 75, onTime: 50, bagRound: 15, stretch: 40 };
 
 export function totalXP(state) {
   const fromSessions = finishedSessions(state).reduce((a, s) => a + (s.xp || 0), 0);
@@ -49,18 +49,22 @@ export function sessionXP(session, { streak, goalMin }) {
   let xp = t.sets * XP.set + t.prs * XP.pr + XP.finish;
   const mins = (session.end - session.start) / 60000;
   if (mins <= goalMin && t.sets >= 10) xp += XP.onTime;
+  xp += (session.warmup?.rounds || 0) * XP.bagRound;
+  if (session.cooldown?.complete) xp += XP.stretch;
   xp = Math.round(xp * (1 + Math.min(streak, 10) * 0.05)); // up to +50% for a 10-week streak
   return xp;
 }
 
 export function achievements(state) {
   const fin = finishedSessions(state);
-  let sets = 0, prs = 0, bigSession = 0, early = 0, capped20 = 0, fast = 0;
+  let sets = 0, prs = 0, bigSession = 0, early = 0, capped20 = 0, fast = 0, bag = 0, rounds = 0, stretches = 0;
   for (const s of fin) {
     const t = sessionTotals(s);
     sets += t.sets; prs += t.prs;
     bigSession = Math.max(bigSession, t.volume);
     if (new Date(s.start).getHours() < 8) early++;
+    if (s.warmup?.rounds) { bag++; rounds += s.warmup.rounds; }
+    if (s.cooldown?.complete) stretches++;
     if ((s.end - s.start) / 60000 <= state.settings.sessionGoalMin && t.sets >= 10) fast++;
     for (const e of s.entries) {
       const ex = state.exercises[e.exId];
@@ -80,6 +84,9 @@ export function achievements(state) {
     { id: 'sets500', icon: '🧱', name: 'Brick by Brick', desc: '500 total sets', done: sets >= 500, prog: [sets, 500] },
     { id: 'tonnage', icon: '🚛', name: 'Moving Truck', desc: '10,000 kg in one session', done: bigSession >= 10000, prog: [Math.round(bigSession), 10000] },
     { id: 'capped', icon: '🧨', name: 'Broke the Machine', desc: '20 reps at the machine max', done: capped20 >= 1 },
+    { id: 'bag10', icon: '🥊', name: 'Nak Muay', desc: '10 bag warm-ups', done: bag >= 10, prog: [bag, 10] },
+    { id: 'rounds100', icon: '🇹🇭', name: 'Lumpinee Ready', desc: '100 bag rounds', done: rounds >= 100, prog: [rounds, 100] },
+    { id: 'stretch10', icon: '🧘', name: 'Bendy', desc: 'Finish the stretch 10 times', done: stretches >= 10, prog: [stretches, 10] },
     { id: 'early', icon: '🌅', name: 'Early Bird', desc: 'Train before 8am', done: early >= 1 },
     { id: 'fast', icon: '⚡', name: 'No Loafing', desc: 'Finish 10+ sets inside your time goal', done: fast >= 1 },
   ];

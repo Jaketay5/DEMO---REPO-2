@@ -312,3 +312,23 @@ button.card { text-align: left; }
 .confetti i { position: absolute; top: -20px; border-radius: 2px; animation-name: fall; animation-timing-function: cubic-bezier(.3, .6, .6, 1); animation-fill-mode: forwards; }
 @keyframes fall { to { transform: translateY(110vh) rotate(720deg); opacity: .6; } }
 .sheet > *, .workout > *, .model-full > *, .focus > *, .card > * { flex-shrink: 0; }
+
+/* Timed phases: bag warm-up + stretch */
+.phase { display: flex; flex-direction: column; gap: 14px; }
+.phase > * { flex-shrink: 0; }
+.phase-dots { display: flex; gap: 3px; height: 6px; }
+.phase-dots i { border-radius: 3px; background: var(--card2); }
+.phase-dots i.r { opacity: .5; }
+.phase-dots i.done { background: var(--hot); }
+.phase-dots i.on { background: var(--accent); }
+.phase-main { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.phase.resting .phase-head .h2 { color: var(--accent); }
+.call-card { display: flex; gap: 12px; align-items: center; background: linear-gradient(135deg, rgba(214, 40, 40, .16), var(--card)); border: 1px solid rgba(214, 40, 40, .4); border-radius: var(--radius); padding: 12px; }
+.call-card.rest { flex-direction: column; align-items: flex-start; background: var(--card); border-color: var(--line); }
+.call { font-size: 22px; font-weight: 850; letter-spacing: -.01em; line-height: 1.15; }
+.stretch-emoji { font-size: 54px; width: 80px; text-align: center; flex: none; }
+.center { text-align: center; align-self: center; }
+.center-row { justify-content: center; }
+.plan-list li.cond .pl-name { color: var(--muted); }
+.phase.calm .call-card { background: linear-gradient(135deg, rgba(62, 224, 197, .12), var(--card)); border-color: rgba(62, 224, 197, .4); }
+.phase.calm .phase-dots i.done { background: var(--accent); opacity: .5; }

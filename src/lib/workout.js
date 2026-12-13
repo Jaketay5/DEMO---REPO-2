@@ -13,8 +13,31 @@ export function startWorkout(dayId) {
     });
   setState((s) => ({
     ...s,
-    active: { id: uid(), dayId: day.id, title: `${day.code} · ${day.title}`, start: Date.now(), entries, cur: { e: 0, s: 0 }, restUntil: null, restTotal: 0 },
+    active: {
+      id: uid(), dayId: day.id, title: `${day.code} · ${day.title}`, start: Date.now(), entries, cur: { e: 0, s: 0 }, restUntil: null, restTotal: 0,
+      phase: st.settings.warmup ? 'warmup' : 'lift', timer: newTimer(), warmup: null, cooldown: null,
+    },
   }));
+}
+
+const newTimer = () => ({ startedAt: Date.now(), pausedAt: null, offset: 0 });
+
+// Timed phases (bag warm-up, stretch). Clock survives minimising and reloads.
+export function timerElapsed(t, now = Date.now()) {
+  return ((t.pausedAt || now) - t.startedAt - t.offset) / 1000;
+}
+export const pauseTimer = () => mapActive((a) => (a.timer.pausedAt ? a : { ...a, timer: { ...a.timer, pausedAt: Date.now() } }));
+export const resumeTimer = () => mapActive((a) => (!a.timer.pausedAt ? a : { ...a, timer: { ...a.timer, offset: a.timer.offset + Date.now() - a.timer.pausedAt, pausedAt: null } }));
+export const jumpTimer = (sec) => mapActive((a) => ({ ...a, timer: { ...a.timer, offset: a.timer.offset - sec * 1000 } }));
+
+export function endWarmup(result) {
+  mapActive((a) => ({ ...a, phase: 'lift', warmup: result, timer: newTimer() }));
+}
+export function startCooldown() {
+  mapActive((a) => ({ ...a, phase: 'cooldown', timer: newTimer(), restUntil: null }));
+}
+export function endCooldown(result) {
+  mapActive((a) => ({ ...a, cooldown: result }));
 }
 
 const mapActive = (fn) => setState((s) => (s.active ? { ...s, active: fn(s.active, s) } : s));
@@ -111,9 +134,9 @@ export function finishWorkout() {
   const entries = a.entries
     .map((en) => ({ exId: en.exId, sets: en.sets.filter((x) => x.done) }))
     .filter((en) => en.sets.length);
-  const session = { id: a.id, dayId: a.dayId, title: a.title, start: a.start, end: Date.now(), entries };
+  const session = { id: a.id, dayId: a.dayId, title: a.title, start: a.start, end: Date.now(), entries, warmup: a.warmup || null, cooldown: a.cooldown || null };
   const { streak } = weekStreak(st);
-  session.xp = entries.length ? sessionXP(session, { streak, goalMin: st.settings.sessionGoalMin }) : 0;
+  session.xp = entries.length || session.warmup ? sessionXP(session, { streak, goalMin: st.settings.sessionGoalMin }) : 0;
 
   // Overload ladder: at machine max, hitting the rep ceiling on every set unlocks the next technique
   const overload = { ...st.overload };
@@ -127,6 +150,6 @@ export function finishWorkout() {
       unlocked.push(ex.name);
     }
   }
-  setState((s) => ({ ...s, active: null, sessions: entries.length ? [...s.sessions, session] : s.sessions, overload }));
+  setState((s) => ({ ...s, active: null, sessions: entries.length || session.warmup ? [...s.sessions, session] : s.sessions, overload }));
   return { session, unlocked };
 }

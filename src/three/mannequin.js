@@ -99,6 +99,22 @@ export const ANIMS = {
     a: { lS: [-108, 6, 0], lE: -112, lH: [0, 8], lK: 90 },
     b: { lS: [-108, 6, 0], lE: -6, lH: [0, 8], lK: 90 },
   },
+  // Muay Thai bag work (warm-up). Fighter faces +Z, bag hangs in front.
+  bag_punch: {
+    root: { pos: [0, 0.93, 0], rot: [0, 0] }, props: [{ bag: true }], gear: 'gloves', cam: [2.6, 1.7, 1.9], look: [0, 1.0, 0.3], alt: true, dur: 1.1,
+    a: { lS: [-40, -22, 0], lE: -128, lH: [0, 8], lK: 12, neck: 8 },
+    b: { lS: [-86, -6, 0], lE: -6, lH: [0, 8], lK: 12, neck: 8 },
+  },
+  bag_kick: {
+    root: { pos: [0, 0.93, 0], rot: [0, -8] }, props: [{ bag: true }], gear: 'gloves', cam: [2.4, 1.6, 2.4], look: [0, 0.95, 0.3], dur: 1.6,
+    a: { lS: [-45, -22, 0], lE: -128, rS: [-45, 22, 0], rE: -128, lH: [0, 8], lK: 10, rH: [0, -8], rK: 10 },
+    b: { lS: [-50, -18, 0], lE: -130, rS: [18, -12, 0], rE: -12, lH: [0, 10], lK: 6, rH: [-58, -62], rK: 14 },
+  },
+  bag_knee: {
+    root: { pos: [0, 0.93, 0], rot: [0, 0] }, props: [{ bag: true }], gear: 'gloves', cam: [2.8, 1.6, 1.4], look: [0, 0.95, 0.3], dur: 1.2,
+    a: { lS: [-82, -14, 0], lE: -70, lH: [0, 6], lK: 8, rH: [0, -6], rK: 8 },
+    b: { lS: [-56, -14, 0], lE: -96, lH: [0, 6], lK: 4, rH: [-105, -4], rK: 125 },
+  },
 };
 
 // Muscle patches -> which body part glows
@@ -276,6 +292,12 @@ export function createViewer(canvas, { interactive = false } = {}) {
   const propMat = new THREE.MeshStandardMaterial({ color: 0x3a4152, roughness: 0.6, metalness: 0.2 });
   const padMat = new THREE.MeshStandardMaterial({ color: 0x232733, roughness: 0.8 });
   const dbs = { L: dumbbell(), R: dumbbell(), C: dumbbell(0.3) };
+  const gloves = [man.L.hand, man.R.hand].map((h) => {
+    const g = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.45 }));
+    g.scale.set(1, 1.15, 1.1);
+    h.add(g);
+    return g;
+  });
   man.L.hand.add(dbs.L);
   man.R.hand.add(dbs.R);
   scene.add(dbs.C);
@@ -312,6 +334,14 @@ export function createViewer(canvas, { interactive = false } = {}) {
     clearProps();
     for (const p of anim.props || []) {
       if (p.rack) continue;
+      if (p.bag) {
+        const bag = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 1.0, 24), new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.6 }));
+        bag.position.set(0, 1.15, 0.72);
+        const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.45, 6), propMat);
+        chain.position.set(0, 1.87, 0.72);
+        propGroup.add(bag, chain);
+        continue;
+      }
       let m;
       if (p.box) m = new THREE.Mesh(new THREE.BoxGeometry(...p.box), p.attach ? padMat : propMat);
       else if (p.cyl) {
@@ -326,6 +356,7 @@ export function createViewer(canvas, { interactive = false } = {}) {
     man.root.position.set(...r.pos);
     man.root.rotation.set(D(r.rot[0]), 0, D(r.rot[1] || 0));
     const gear = anim.gear;
+    gloves.forEach((g) => (g.visible = gear === 'gloves'));
     dbs.L.visible = gear === 'db' || gear === 'dbL';
     dbs.R.visible = gear === 'db';
     dbs.C.visible = gear === 'centerDb' || gear === 'chestDb';
@@ -334,8 +365,9 @@ export function createViewer(canvas, { interactive = false } = {}) {
     highlight(man, muscles.secondary, muscles.primary);
     if (!interactive || !controls.__set) {
       camera.position.set(...(anim.cam || [2.4, 1.4, 1.8]));
-      camera.lookAt(0, 0.7, 0);
-      if (controls) { controls.target.set(0, 0.7, 0); controls.update(); controls.__set = true; }
+      const look = anim.look || [0, 0.7, 0];
+      camera.lookAt(...look);
+      if (controls) { controls.target.set(...look); controls.update(); controls.__set = true; }
     }
   }
 

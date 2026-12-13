@@ -32,7 +32,9 @@ export default function Today({ openWorkout, goto }) {
 
   const dm = dayMuscles(st, day);
   const primaries = Object.entries(dm).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([m]) => m);
-  const estMin = Math.round(day.items.reduce((a, it) => a + it.sets * (0.75 + (st.exercises[it.exId]?.rest || 90) / 60), 0));
+  const S = st.settings;
+  const bagMin = S.warmup ? Math.round((S.bagRounds * S.bagWork + (S.bagRounds - 1) * S.bagRest) / 60) : 0;
+  const estMin = Math.round(day.items.reduce((a, it) => a + it.sets * (0.75 + (st.exercises[it.exId]?.rest || 90) / 60), 0)) + bagMin + (S.stretch ? 5 : 0);
 
   const go = () => {
     unlockAudio();
@@ -122,6 +124,7 @@ export default function Today({ openWorkout, goto }) {
           <MuscleMap values={dm} size={58} />
         </div>
         <ol className="plan-list">
+          {S.warmup && <li className="cond"><span className="pl-n">🥊</span><span className="pl-name">Bag warm-up: punches, kicks, knees</span><span className="pl-t">{S.bagRounds}×{Math.round(S.bagWork / 60 * 10) / 10}m</span></li>}
           {day.items.map((it, i) => {
             const ex = st.exercises[it.exId];
             if (!ex) return null;
@@ -135,6 +138,7 @@ export default function Today({ openWorkout, goto }) {
               </li>
             );
           })}
+          {S.stretch && <li className="cond"><span className="pl-n">🧘</span><span className="pl-name">Cool-down stretch</span><span className="pl-t">5m</span></li>}
         </ol>
         <button className="btn primary block xl" onClick={go}>{st.active ? 'Resume workout' : `Start ${day.code}`}</button>
       </section>

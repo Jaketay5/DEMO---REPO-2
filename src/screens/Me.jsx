@@ -60,7 +60,7 @@ export default function Me() {
           </div>
         </div>
       </section>
-      <div className="muted small">XP: {XP.set}/set · {XP.pr}/PR · {XP.finish}/workout · {XP.onTime} bonus for finishing inside your time goal · {XP.photo}/photo · streak multiplier up to +50%.</div>
+      <div className="muted small">XP: {XP.set}/set · {XP.pr}/PR · {XP.finish}/workout · {XP.bagRound}/bag round · {XP.stretch}/stretch · {XP.onTime} bonus for finishing inside your time goal · {XP.photo}/photo · streak multiplier up to +50%.</div>
 
       <h2 className="h2 sec">Badges · {ach.filter((a) => a.done).length}/{ach.length}</h2>
       <div className="badges">
@@ -84,6 +84,20 @@ export default function Me() {
           <input inputMode="numeric" value={s.sessionGoalMin} onChange={(e) => setS('sessionGoalMin', Math.max(10, Number(e.target.value) || 60))} /></label>
         <label className="set-line"><span>Auto-start rest after each set</span>
           <input type="checkbox" checked={s.autoRest} onChange={(e) => setS('autoRest', e.target.checked)} /></label>
+        <label className="set-line"><span>🥊 Bag warm-up before lifting</span>
+          <input type="checkbox" checked={s.warmup} onChange={(e) => setS('warmup', e.target.checked)} /></label>
+        {s.warmup && (
+          <>
+            <label className="set-line"><span>Bag rounds</span>
+              <input inputMode="numeric" value={s.bagRounds} onChange={(e) => setS('bagRounds', Math.min(12, Math.max(1, Number(e.target.value) || 1)))} /></label>
+            <label className="set-line"><span>Round length (sec)</span>
+              <input inputMode="numeric" value={s.bagWork} onChange={(e) => setS('bagWork', Math.min(300, Math.max(30, Number(e.target.value) || 120)))} /></label>
+            <label className="set-line"><span>Rest between rounds (sec)</span>
+              <input inputMode="numeric" value={s.bagRest} onChange={(e) => setS('bagRest', Math.min(180, Math.max(0, Number(e.target.value) || 0)))} /></label>
+          </>
+        )}
+        <label className="set-line"><span>🧘 5-min stretch after lifting</span>
+          <input type="checkbox" checked={s.stretch} onChange={(e) => setS('stretch', e.target.checked)} /></label>
         <label className="set-line"><span>Sounds</span>
           <input type="checkbox" checked={s.sound} onChange={(e) => setS('sound', e.target.checked)} /></label>
         <label className="set-line"><span>Notifications</span>
