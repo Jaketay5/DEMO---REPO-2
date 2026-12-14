@@ -1,4 +1,5 @@
 import { getState } from './store.js';
+import { sentences, chunk, clipFile } from './voicekey.js';
 
 let ctx;
 // Audio Session API (Safari 16.4+).
@@ -10,18 +11,91 @@ export function applySoundMode() {
 }
 
 let speechUnlocked = false;
-export function unlockAudio() {
-  applySoundMode();
+const loud = () => getState().settings.soundMode === 'loud';
+function ensureCtx() {
   try {
     ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
     if (ctx.state === 'suspended') ctx.resume();
   } catch {}
+  return ctx;
+}
+export function unlockAudio() {
+  applySoundMode();
+  ensureCtx();
+  if (getState().settings.voice) prefetchVoice();
+  // iPhone's own speech engine pauses Spotify, so it is only used in "Always audible" mode.
   // iOS only lets speech start from a tap: speaking once inside a tap unlocks it for later.
-  // Only when the voice coach is on: iPhone's speech engine can pause Spotify.
-  if (!speechUnlocked && getState().settings.voice && 'speechSynthesis' in window) {
+  if (!speechUnlocked && loud() && getState().settings.voice && 'speechSynthesis' in window) {
     speechUnlocked = true;
     try { const u = new SpeechSynthesisUtterance('.'); u.volume = 0.01; u.rate = 2; keep = u; window.speechSynthesis.speak(u); } catch {}
   }
+}
+
+// Recorded coach voice: clips in /voice, played through Web Audio so they mix over music.
+let keysP = null, keys = null;
+const bufs = new Map();
+let playing = [], gen = 0, prefetched = false;
+function loadKeys() {
+  keysP = keysP || fetch('/voice/keys.json').then((r) => r.json()).then((a) => (keys = new Set(a))).catch(() => { keysP = null; return null; });
+  return keysP;
+}
+function clip(key) {
+  if (!bufs.has(key)) {
+    const p = fetch('/voice/' + clipFile(key)).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+      .then((b) => new Promise((ok, no) => ensureCtx().decodeAudioData(b, ok, no)));
+    p.catch(() => bufs.delete(key));
+    bufs.set(key, p);
+  }
+  return bufs.get(key);
+}
+// Pull every clip into the offline cache once, quietly, so the coach works with no signal.
+function prefetchVoice() {
+  if (prefetched) return;
+  prefetched = true;
+  loadKeys().then(async (ks) => {
+    if (!ks) { prefetched = false; return; }
+    for (const k of ks) { try { await fetch('/voice/' + clipFile(k)); } catch { return; } }
+  });
+}
+export function stopVoice() {
+  gen++;
+  playing.forEach((n) => { try { n.stop(); } catch {} });
+  playing = [];
+  try { window.speechSynthesis?.cancel(); } catch {}
+}
+// Plays a line from clips. Resolves to false when some words have no recording.
+async function playClips(text) {
+  const my = ++gen;
+  const ks = await loadKeys();
+  if (!ks) return false;
+  const parts = [];
+  let missing = false;
+  for (const sn of sentences(text)) {
+    for (const k of chunk(sn, (x) => ks.has(x))) { if (k) parts.push(k); else missing = true; }
+    parts.push(null); // pause between sentences
+  }
+  if (missing && loud()) return false;
+  if (!parts.some(Boolean)) return false;
+  const ac = ensureCtx();
+  let buffers;
+  try { buffers = await Promise.all(parts.map((k) => (k ? clip(k) : null))); } catch { return false; }
+  if (my !== gen || !ac) return true;
+  playing.forEach((n) => { try { n.stop(); } catch {} });
+  playing = [];
+  let t = ac.currentTime + 0.04;
+  const out = ac.createGain();
+  out.gain.value = 1;
+  out.connect(ac.destination);
+  buffers.forEach((b) => {
+    if (!b) { t += 0.12; return; }
+    const src = ac.createBufferSource();
+    src.buffer = b;
+    src.connect(out);
+    src.start(t);
+    playing.push(src);
+    t += b.duration + 0.03;
+  });
+  return true;
 }
 
 let keep = null; // iOS can garbage-collect a playing utterance and cut it off; hold a reference.
@@ -41,8 +115,14 @@ export const spoken = (t) => String(t)
   .replace(/1-2s\b/g, 'one twos').replace(/\(([^)]*)\)/g, '').replace(/\s+/g, ' ').trim();
 
 export function speak(text, { force = false } = {}) {
-  const s = getState().settings;
-  if ((!s.voice && !force) || !text || !('speechSynthesis' in window)) return;
+  const st = getState().settings;
+  if ((!st.voice && !force) || !text) return;
+  playClips(text).then((ok) => { if (!ok && loud()) systemSpeak(text); });
+}
+
+// iPhone's built-in speech. Pauses other audio, so only used in "Always audible" mode.
+function systemSpeak(text) {
+  if (!('speechSynthesis' in window)) return;
   try {
     const synth = window.speechSynthesis;
     const u = new SpeechSynthesisUtterance(text);
@@ -52,8 +132,7 @@ export function speak(text, { force = false } = {}) {
     u.rate = 1.05;
     u.volume = 1;
     keep = u;
-    synth.resume(); // iOS sometimes leaves the queue paused
-    // iOS drops an utterance queued in the same tick as cancel(); give it a beat.
+    synth.resume();
     if (synth.speaking || synth.pending) { synth.cancel(); setTimeout(() => synth.speak(u), 90); }
     else synth.speak(u);
   } catch {}

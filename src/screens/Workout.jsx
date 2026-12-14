@@ -11,7 +11,7 @@ import {
 import TimedPhase from '../components/TimedPhase.jsx';
 import { RollingClock, ShuffleText, ClickSpark, NumberTicker } from '../components/fx.jsx';
 import { warmupPlan, stretchPlan, planSecs } from '../data/conditioning.js';
-import { beep, buzz, fanfare, notify, keepAwake, unlockAudio, speak, spoken } from '../lib/feedback.js';
+import { beep, buzz, fanfare, notify, keepAwake, unlockAudio, speak, spoken, stopVoice } from '../lib/feedback.js';
 import { ExerciseModelMini, ExerciseNotes } from '../components/ExerciseModel.jsx';
 import { Ring, Stepper, Sheet, Meter, confetti, toast } from '../components/ui.jsx';
 import { ChevronDown, ChevronUp, Timer, Plus, Check, X, Trophy, Trash2, Info, PersonStanding, Target, Volume2, VolumeX, RotateCcw } from 'lucide-react';
@@ -137,7 +137,7 @@ export default function Workout({ onMinimize, onDone }) {
           onClick={() => {
             const on = !st.settings.voice;
             setState((x) => ({ ...x, settings: { ...x.settings, voice: on } }));
-            if (on) { unlockAudio(); setTimeout(() => speak('Voice coach on.'), 50); } else window.speechSynthesis?.cancel();
+            if (on) { unlockAudio(); setTimeout(() => speak('Voice coach on.'), 50); } else stopVoice();
             toast(on ? 'Voice coach on' : 'Voice coach off');
           }}>
           {st.settings.voice ? <Volume2 size={20} /> : <VolumeX size={20} color="var(--c-text-3)" />}

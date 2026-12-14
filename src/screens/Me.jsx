@@ -120,9 +120,10 @@ export default function Me() {
             <button className={s.soundMode === 'loud' ? 'on' : ''} onClick={() => { setS('soundMode', 'loud'); setTimeout(applySoundMode, 0); }}>Always audible</button>
           </div>
           <span className="small muted">{s.soundMode === 'loud'
-            ? 'Plays even with the silent switch on, but iPhone pauses Spotify. Use Mix with music to keep your music going.'
+            ? 'Plays even with the silent switch on, but iPhone may pause Spotify. Use Mix with music to keep your music going.'
             : 'Your music keeps playing and the coach talks over it. Keep the ringer on (silent switch off), or iPhone mutes the coach.'}</span>
           <button className="btn sm" onClick={() => { unlockAudio(); beep(880, 0.15); speak('Voice coach check. Jab, cross, hook.', { force: true }); }}><Volume2 size={16} /> Test voice</button>
+          <span className="small muted">Coach voice: Ryan, made with Piper TTS (CC BY-NC-SA 4.0).</span>
         </div>
         <label className="setting"><span>Sounds</span>
           <input type="checkbox" checked={s.sound} onChange={(e) => setS('sound', e.target.checked)} /></label>
