@@ -17,7 +17,8 @@ export function unlockAudio() {
     if (ctx.state === 'suspended') ctx.resume();
   } catch {}
   // iOS only lets speech start from a tap: speaking once inside a tap unlocks it for later.
-  if (!speechUnlocked && 'speechSynthesis' in window) {
+  // Only when the voice coach is on: iPhone's speech engine can pause Spotify.
+  if (!speechUnlocked && getState().settings.voice && 'speechSynthesis' in window) {
     speechUnlocked = true;
     try { const u = new SpeechSynthesisUtterance('.'); u.volume = 0.01; u.rate = 2; keep = u; window.speechSynthesis.speak(u); } catch {}
   }

@@ -295,8 +295,8 @@ export default function Workout({ onMinimize, onDone }) {
             ))}
           </div>
           <div className="row between">
-            {!(a.warmup?.rounds > 0) && totals.done === 0 && st.settings.bagRounds > 0
-              ? <button className="link" onClick={() => { unlockAudio(); restartWarmup(); }}><Target size={14} /> Bag warm-up</button>
+            {!a.warmup?.done && st.settings.bagRounds > 0
+              ? <button className="link" onClick={() => { unlockAudio(); restartWarmup(resumeAt(a.warmup?.secs)); }}><Target size={14} /> {a.warmup?.secs > 5 ? 'Resume bag warm-up' : 'Bag warm-up'}</button>
               : <button className="link" onClick={() => setNotesOpen(true)}><Info size={14} /> Form cues</button>}
             <button className="link" onClick={() => startRest(restFor(st, entry.exId))}><Timer size={14} /> Start rest</button>
           </div>
@@ -398,13 +398,22 @@ function Summary({ data, onClose }) {
   );
 }
 
+// Pick the warm-up back up at the start of the segment you left it in.
+function resumeAt(secs) {
+  if (!secs) return 0;
+  const segs = warmupPlan(getState().settings, getState().active?.start);
+  let acc = 0;
+  for (const sg of segs) { if (secs < acc + sg.secs) return acc; acc += sg.secs; }
+  return 0;
+}
+
 const BAG_EX = (type, call) => ({ id: 'bag_' + (call || type), anim: 'combo:' + (call || 'Jab · Cross'), name: call, primary: [], secondary: [], cues: [], avoid: [], link: '', note: '' });
 
 function Warmup({ a, settings }) {
   const segs = useMemo(() => warmupPlan(settings, a.start), [settings.bagRounds, settings.bagWork, settings.bagRest, a.start]);
   const result = (ps) => {
     const rounds = segs.filter((sg, i) => sg.kind === 'work' && (i < ps.idx || ps.done || (i === ps.idx && ps.t >= sg.secs / 2))).length;
-    return { rounds, secs: Math.round(ps.el) };
+    return { rounds, secs: Math.round(ps.el), done: ps.done };
   };
   return (
     <TimedPhase

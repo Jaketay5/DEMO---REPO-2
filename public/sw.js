@@ -1,5 +1,5 @@
 // Offline-first shell: network first for navigations, cache first for hashed assets.
-const CACHE = 'repforge-v6';
+const CACHE = 'repforge-v7';
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon.svg'])));
   self.skipWaiting();
