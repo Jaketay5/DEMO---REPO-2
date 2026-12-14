@@ -10,6 +10,11 @@ import '@fontsource/space-grotesk/600.css';
 import '@fontsource/space-grotesk/700.css';
 import App from './App.jsx';
 import './styles.css';
+import { applySoundMode } from './lib/feedback.js';
+
+// Claim a mixing audio session before any sound, so Spotify keeps playing.
+applySoundMode();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) applySoundMode(); });
 
 createRoot(document.getElementById('root')).render(<App />);
 

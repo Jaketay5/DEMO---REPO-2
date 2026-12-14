@@ -120,8 +120,8 @@ export default function Me() {
             <button className={s.soundMode === 'loud' ? 'on' : ''} onClick={() => { setS('soundMode', 'loud'); setTimeout(applySoundMode, 0); }}>Always audible</button>
           </div>
           <span className="small muted">{s.soundMode === 'loud'
-            ? 'Plays even with the silent switch on. iPhone may pause Spotify while the app is making sound.'
-            : 'Plays over Spotify. iPhone mutes it when the silent switch is on, so flip the switch to ring.'}</span>
+            ? 'Plays even with the silent switch on, but iPhone pauses Spotify. Use Mix with music to keep your music going.'
+            : 'Your music keeps playing and the coach talks over it. Keep the ringer on (silent switch off), or iPhone mutes the coach.'}</span>
           <button className="btn sm" onClick={() => { unlockAudio(); beep(880, 0.15); speak('Voice coach check. Jab, cross, hook.', { force: true }); }}><Volume2 size={16} /> Test voice</button>
         </div>
         <label className="setting"><span>Sounds</span>
