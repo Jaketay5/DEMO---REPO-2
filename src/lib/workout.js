@@ -134,6 +134,12 @@ export function addExercise(exId) {
   mapActive((a) => ({ ...a, entries: [...a.entries, { exId, sets: sg.targets.map((t) => ({ w: t.w, r: t.r, done: false })) }], allDone: false }));
 }
 
+// Throw away this attempt and start the same day again: fresh 40-min clock, warm-up first.
+export function restartWorkout() {
+  const a = getState().active;
+  if (a) startWorkout(a.dayId);
+}
+
 export function discardWorkout() {
   setState((s) => ({ ...s, active: null }));
 }

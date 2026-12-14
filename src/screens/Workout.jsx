@@ -6,7 +6,7 @@ import { suggest, sessionTotals } from '../lib/stats.js';
 import { totalXP, levelInfo } from '../lib/gamify.js';
 import {
   completeSet, uncompleteSet, updateSet, setCursor, adjustRest, skipRest, startRest, addSet, removeSet,
-  finishWorkout, discardWorkout, addExercise, restFor, endWarmup, startCooldown, endCooldown, restartWarmup,
+  finishWorkout, discardWorkout, restartWorkout, addExercise, restFor, endWarmup, startCooldown, endCooldown, restartWarmup,
 } from '../lib/workout.js';
 import TimedPhase from '../components/TimedPhase.jsx';
 import { RollingClock, ShuffleText, ClickSpark, NumberTicker } from '../components/fx.jsx';
@@ -14,7 +14,7 @@ import { warmupPlan, stretchPlan, planSecs } from '../data/conditioning.js';
 import { beep, buzz, fanfare, notify, keepAwake, unlockAudio, speak, spoken } from '../lib/feedback.js';
 import { ExerciseModelMini, ExerciseNotes } from '../components/ExerciseModel.jsx';
 import { Ring, Stepper, Sheet, Meter, confetti, toast } from '../components/ui.jsx';
-import { ChevronDown, ChevronUp, Timer, Plus, Check, X, Trophy, Trash2, Info, PersonStanding, Target, Volume2, VolumeX } from 'lucide-react';
+import { ChevronDown, ChevronUp, Timer, Plus, Check, X, Trophy, Trash2, Info, PersonStanding, Target, Volume2, VolumeX, RotateCcw } from 'lucide-react';
 import { MUSCLES } from '../data/exercises.js';
 import { paceInfo } from '../lib/pace.js';
 
@@ -331,10 +331,11 @@ export default function Workout({ onMinimize, onDone }) {
         </Sheet>
       )}
       {confirmEnd && (
-        <Sheet title="End workout?" onClose={() => setConfirmEnd(false)}>
+        <Sheet title="End or restart?" onClose={() => setConfirmEnd(false)}>
           <p className="muted">{totals.done} of {totals.all} sets done. Unfinished sets are dropped.</p>
           {stretchOn && phase === 'lift' && <button className="btn primary block" onClick={() => { setConfirmEnd(false); goStretch(); }}><PersonStanding size={18} /> Stretch, then finish</button>}
           <button className={'btn block ' + (stretchOn && phase === 'lift' ? '' : 'primary')} onClick={() => { setConfirmEnd(false); finish(); }}>Finish and save now</button>
+          <button className="btn block" onClick={() => { if (confirm('Restart from the beginning? Sets logged so far are cleared and the clock resets.')) { setConfirmEnd(false); unlockAudio(); restartWorkout(); speak('Starting over. Let\'s go.'); } }}><RotateCcw size={18} /> Restart workout</button>
           <button className="btn danger block" onClick={() => { if (confirm('Discard this whole workout?')) { discardWorkout(); onDone(); } }}><Trash2 size={18} /> Discard workout</button>
         </Sheet>
       )}
