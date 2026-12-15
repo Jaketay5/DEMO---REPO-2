@@ -30,7 +30,15 @@ export default async (req) => {
   const size = Number(b.size);
   const parts = Math.ceil(size / PART);
 
-  if (b.action === 'process') return Response.json(await prepareStep(b.fileId));
+  if (b.action === 'reset') {
+    for (const i of Object.values(index)) {
+      i.error = null;
+      i.errorAt = 0;
+    }
+    await store.setJSON('index', index);
+    return Response.json({ ok: true });
+  }
+  if (b.action === 'process') return Response.json(await prepareStep(b.fileId, 20000));
 
   if (b.action === 'drop') {
     const old = index[b.fileId];

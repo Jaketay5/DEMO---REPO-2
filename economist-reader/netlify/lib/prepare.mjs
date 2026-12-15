@@ -35,7 +35,7 @@ export async function prepareStep(fileId, budgetMs = 40000) {
     if (index[fileId]) Object.assign(index[fileId], patch);
     await store.setJSON('index', index);
   };
-  await save({ complete: true, lockUntil: deadline + 15000 });
+  await save({ complete: true, error: null, lockUntil: deadline + 15000 });
 
   try {
     const data = await loadPdf(store, item);
@@ -72,7 +72,7 @@ export async function prepareStep(fileId, budgetMs = 40000) {
     return { done, id: st.id || null, progress };
   } catch (e) {
     console.error('prepare failed', item.name, e);
-    await save({ error: String(e && e.stack ? e.stack : e).slice(0, 500), lockUntil: 0 });
+    await save({ error: String(e && e.stack ? e.stack : e).slice(0, 500), errorAt: Date.now(), lockUntil: 0 });
     return { error: String(e && e.message ? e.message : e) };
   }
 }
@@ -82,7 +82,7 @@ export async function prepareNext(budgetMs) {
   const store = issuesStore();
   const index = (await store.get('index', { type: 'json' })) || {};
   const todo = Object.values(index)
-    .filter((i) => !i.imagesDone && !i.error && i.parts && !(i.lockUntil > Date.now()))
+    .filter((i) => !i.imagesDone && i.parts && !(i.lockUntil > Date.now()) && (!i.error || Date.now() - (i.errorAt || 0) > 10 * 60 * 1000))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
   for (const i of todo) {
     const r = await prepareStep(i.fileId, budgetMs);

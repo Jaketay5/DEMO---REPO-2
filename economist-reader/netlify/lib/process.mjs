@@ -1,6 +1,10 @@
 // Server-side version of the phone importer: PDF in, articles + JPEG pictures out.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import * as pdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.mjs';
 import { createCanvas } from '@napi-rs/canvas';
+
+// Hand pdf.js its worker directly, so it never has to find the file on disk.
+globalThis.pdfjsWorker = pdfWorker;
 import { parseIssue, extractPage, buildIssue } from '../../src/parser/parse.js';
 
 export function issueDateFromName(name) {
