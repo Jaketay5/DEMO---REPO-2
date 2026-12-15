@@ -75,11 +75,23 @@ export function addSetToBests(b, set) {
   b.repsAtW[set.w] = Math.max(b.repsAtW[set.w] || 0, set.r);
 }
 
-export function isCapped(state, ex, weight) {
-  return ex.equipment === 'machine' && weight >= state.settings.machineMax - EPS;
+// Heaviest weight you can load: the multi-press max, or an exercise's own cap (e.g. a 9 kg plate).
+export const maxFor = (state, ex) => (ex.equipment === 'machine' ? state.settings.machineMax : ex.maxW || Infinity);
+// Weight jumps: the multi-press moves in fixed steps (77, 73, 69...), free weights by 2.5.
+export const stepFor = (state, ex) => (ex.equipment === 'bodyweight' ? 0 : ex.equipment === 'machine' ? state.settings.machineStep || 4 : 2.5);
+// Next machine weight up or down from w, counting down from the max.
+export function machineNext(state, w, dir) {
+  const max = state.settings.machineMax, step = state.settings.machineStep || 4;
+  const k = (max - (Number(w) || 0)) / step;
+  const nk = dir > 0 ? Math.ceil(k - 1e-6) - 1 : Math.floor(k + 1e-6) + 1;
+  return Math.max(0, Math.min(max, +(max - Math.max(0, nk) * step).toFixed(2)));
 }
 
-const increment = (ex) => (ex.equipment === 'bodyweight' ? 0 : 2.5);
+export function isCapped(state, ex, weight) {
+  return ex.equipment !== 'bodyweight' && weight >= maxFor(state, ex) - EPS;
+}
+
+const increment = (ex, state) => stepFor(state, ex);
 
 // Double-progression engine with a machine-cap overload ladder.
 export function suggest(state, exId, nSets) {
@@ -115,7 +127,7 @@ export function suggest(state, exId, nSets) {
       mode: 'overload',
       level,
       technique: tech,
-      headline: `Machine maxed at ${state.settings.machineMax}. Overload L${level}: ${tech.name}`,
+      headline: `${ex.equipment === 'machine' ? 'Machine maxed' : 'Topped out'} at ${maxFor(state, ex)} kg. Overload L${level}: ${tech.name}`,
       tip: tech.tip,
       targets: ghost.map((g) => ({ w: topW, r: Math.min(ceiling, Math.max(g.r + 1, level ? lo : g.r + 1)) })),
       ghost,
@@ -124,7 +136,7 @@ export function suggest(state, exId, nSets) {
 
   const allHitTop = working.length > 0 && working.every((s) => s.r >= hi);
   if (allHitTop && ex.equipment !== 'bodyweight') {
-    const w = Math.min(topW + increment(ex), ex.equipment === 'machine' ? state.settings.machineMax : Infinity);
+    const w = Math.min(topW + increment(ex, state), maxFor(state, ex));
     return {
       mode: 'add_weight',
       headline: `You owned ${topW}. Go up to ${w} and aim for ${lo}+ reps`,

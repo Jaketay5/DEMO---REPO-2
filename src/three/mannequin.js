@@ -3,7 +3,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { COLOR, hex } from '../design/tokens.js';
 import { comboKeys } from './strikes.js';
 
-const SKIN = 0x8e8e8a; // monochrome figure
+const SKIN = 0xc9c9c3; // light figure so it reads on the dark background
 
 const D = THREE.MathUtils.degToRad;
 
@@ -154,8 +154,8 @@ function limb(r, len, mat) {
 
 function dumbbell(len = 0.26) {
   const g = new THREE.Group();
-  const metal = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.35, metalness: 0.7 });
-  const plate = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.5, metalness: 0.4 });
+  const metal = new THREE.MeshStandardMaterial({ color: 0x6a6a6a, roughness: 0.35, metalness: 0.6 });
+  const plate = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.5, metalness: 0.3 });
   const h = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, len, 10), metal);
   h.rotation.z = Math.PI / 2;
   g.add(h);
@@ -283,7 +283,7 @@ export function createViewer(canvas, { interactive = false } = {}) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(36, 1, 0.05, 50);
-  scene.add(new THREE.HemisphereLight(0xf4f4f0, 0x191919, 1.6));
+  scene.add(new THREE.HemisphereLight(0xf4f4f0, 0x2a2a2a, 2.1));
   const key = new THREE.DirectionalLight(0xffffff, 1.6);
   key.position.set(2, 4, 3);
   scene.add(key);
@@ -306,8 +306,8 @@ export function createViewer(canvas, { interactive = false } = {}) {
   const attachGroup = new THREE.Group();
   man.root.add(attachGroup);
 
-  const propMat = new THREE.MeshStandardMaterial({ color: 0x3a3a3a, roughness: 0.6, metalness: 0.2 });
-  const padMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.8 });
+  const propMat = new THREE.MeshStandardMaterial({ color: 0x6b6b6b, roughness: 0.6, metalness: 0.2 });
+  const padMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.8 });
   const dbs = { L: dumbbell(), R: dumbbell(), C: dumbbell(0.3) };
   const gloves = [man.L.hand, man.R.hand].map((h) => {
     const g = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 12), new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.5 }));

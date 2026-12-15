@@ -37,7 +37,12 @@ export function restartWarmup(fromSecs = 0) {
   mapActive((a) => ({ ...a, phase: 'warmup', timer: { ...newTimer(), startedAt: Date.now() - fromSecs * 1000 }, restUntil: null }));
 }
 export function startCooldown() {
-  mapActive((a) => ({ ...a, phase: 'cooldown', timer: newTimer(), restUntil: null }));
+  mapActive((a) => ({ ...a, phase: 'cooldown', timer: newTimer(), restUntil: null, cooldownOpts: null }));
+}
+// Chosen on the stretch setup card: where = 'mat' | 'stand', posture = add the sore-shoulder set.
+export function beginStretch(opts) {
+  setState((s) => ({ ...s, settings: { ...s.settings, stretchWhere: opts.where } }));
+  mapActive((a) => ({ ...a, cooldownOpts: opts, timer: newTimer() }));
 }
 export function endCooldown(result) {
   mapActive((a) => ({ ...a, cooldown: result }));

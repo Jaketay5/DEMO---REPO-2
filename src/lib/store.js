@@ -3,7 +3,7 @@ import { DEFAULT_EXERCISES, DEFAULT_PLAN } from '../data/exercises.js';
 import { BENCHMARK_SESSIONS } from '../data/benchmark.js';
 
 const KEY = 'repforge:v1';
-const VERSION = 5;
+const VERSION = 6;
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -13,6 +13,7 @@ function defaults() {
     settings: {
       unit: 'kg',
       machineMax: 77,
+      machineStep: 4,
       weeklyGoal: 3,
       sessionGoalMin: 40,
       paceRest: true,
@@ -73,6 +74,12 @@ function migrate(st, from) {
     const max = st.settings.machineMax || 77;
     if (st.active) st = { ...st, active: { ...st.active, entries: st.active.entries.map((en) => en.exId !== 'incline_db_press' ? en
       : { ...en, sets: en.sets.map((y) => (!y.done && Number(y.w) > max ? { ...y, w: max } : y)) }) } };
+  }
+  // v6: multi-press moves in 4 kg steps; decline sit-up plate tops out at 9 kg.
+  if (from < 6) {
+    st = { ...st, settings: { machineStep: 4, ...st.settings } };
+    const d = st.exercises?.decline_situp;
+    if (d && d.maxW === undefined) st = { ...st, exercises: { ...st.exercises, decline_situp: { ...d, maxW: 9 } } };
   }
   if (from >= 2) return { ...st, version: VERSION };
   const exercises = { ...st.exercises };

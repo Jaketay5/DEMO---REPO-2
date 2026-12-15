@@ -111,8 +111,9 @@ export const DEFAULT_EXERCISES = [
   }),
   ex('leg_raises', 'Leg Raises', 'bodyweight', ['abs'], ['obliques'], 'leg_raise', 12, 20, 30, LEG_RAISE),
   ex('decline_situp', 'Weighted Decline Sit-Up / Crunch', 'dumbbell', ['abs'], ['obliques'], 'decline_situp', 10, 15, 45, {
-    note: '5-10 kg for 10-15 reps, then finish with a bodyweight burnout set to near-failure.',
-    cues: ['Hold a plate or dumbbell on your chest.', 'Curl the spine deliberately.', 'Exhale hard at the top.'],
+    maxW: 9,
+    note: 'Up to 9 kg (your plate) for 10-15 reps, then finish with a bodyweight burnout set to near-failure. Want heavier? Hold a dumbbell instead.',
+    cues: ['Hold the plate or a dumbbell on your chest.', 'Curl the spine deliberately.', 'Exhale hard at the top.'],
     avoid: ['Hinging at the hips instead of curling the spine.'],
   }),
   ex('cs_db_row', 'Chest-Supported Dumbbell Row', 'dumbbell', ['lats'], ['upper_back', 'rear_delts', 'biceps'], 'cs_row', 8, 12, 90, {

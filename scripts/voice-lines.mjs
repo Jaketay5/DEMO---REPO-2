@@ -1,7 +1,7 @@
 // Lists every line the voice coach can say, as JSON lines for the Piper TTS engine.
 // node scripts/voice-lines.mjs <outDir>   -> writes lines.jsonl and keys.json
 import { writeFileSync, mkdirSync } from 'node:fs';
-import { COMBOS, STRETCHES } from '../src/data/conditioning.js';
+import { COMBOS, STRETCHES, POSTURE } from '../src/data/conditioning.js';
 import { DEFAULT_EXERCISES } from '../src/data/exercises.js';
 import { sentences, keyOf, clipFile } from '../src/lib/voicekey.js';
 
@@ -31,10 +31,14 @@ DEFAULT_EXERCISES.forEach((e) => add(e.name));
 add('Next up', ','); add('kilos for', ' '); add('reps'); add('Go.', '!');
 for (let n = 1; n <= 10; n++) add(`Set ${n}`);
 for (let n = 0; n <= 120; n++) add(String(n), '');
+// Whole phrases sound natural; stitched numbers sound robotic.
+add("1 rep"); for (let r = 2; r <= 30; r++) add(`${r} reps`);
+for (let w = 1; w <= 100; w++) add(`${w} kilos`);
+for (let w = 0.5; w <= 60; w += 1) add(`${w} kilos`);
 add('point', ' '); add('Set', ' ');
 
 // Stretch
-STRETCHES.forEach((s) => { add(s.name); add(s.cue); });
+[...STRETCHES, ...POSTURE].forEach((s) => { add(s.name); add(s.cue); });
 add('Switch sides.'); add('Stretch done.'); add('Good session.');
 
 // Misc

@@ -2,15 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useStore, getState, setState } from '../lib/store.js';
 import { useNow } from '../lib/hooks.js';
 import { fmtClock } from '../lib/date.js';
-import { suggest, sessionTotals } from '../lib/stats.js';
+import { suggest, sessionTotals, maxFor, stepFor, machineNext } from '../lib/stats.js';
 import { totalXP, levelInfo } from '../lib/gamify.js';
 import {
   completeSet, uncompleteSet, updateSet, fillSets, setCursor, adjustRest, skipRest, startRest, addSet, removeSet,
-  finishWorkout, discardWorkout, restartWorkout, addExercise, restFor, endWarmup, startCooldown, endCooldown, restartWarmup,
+  finishWorkout, discardWorkout, restartWorkout, addExercise, restFor, endWarmup, startCooldown, endCooldown, restartWarmup, beginStretch,
 } from '../lib/workout.js';
 import TimedPhase from '../components/TimedPhase.jsx';
 import { RollingClock, ShuffleText, ClickSpark, NumberTicker } from '../components/fx.jsx';
-import { warmupPlan, stretchPlan, planSecs } from '../data/conditioning.js';
+import { warmupPlan, stretchPlan, planSecs, POSTURE } from '../data/conditioning.js';
 import { beep, buzz, fanfare, notify, keepAwake, unlockAudio, speak, spoken, stopVoice } from '../lib/feedback.js';
 import { ExerciseModelMini, ExerciseNotes } from '../components/ExerciseModel.jsx';
 import { Ring, Stepper, Sheet, Meter, confetti, toast } from '../components/ui.jsx';
@@ -54,7 +54,8 @@ export default function Workout({ onMinimize, onDone }) {
       const nx = en?.sets[cur.cur.s];
       if (nx) {
         const name = getState().exercises[en.exId].name;
-        const load = nx.w ? `${nx.w} kilos for ${nx.r}` : `${nx.r} reps`;
+        const reps = `${nx.r} ${Number(nx.r) === 1 ? "rep" : "reps"}`;
+        const load = nx.w ? `${nx.w} kilos. ${reps}` : reps;
         speak(cur.cur.s === 0 ? `Next up, ${name}. ${load}.` : `Set ${cur.cur.s + 1}. ${load}. Go.`);
       }
       lastBeep.current = 0;
@@ -164,7 +165,7 @@ export default function Workout({ onMinimize, onDone }) {
       {phase === 'warmup' ? (
         <Warmup a={a} settings={st.settings} />
       ) : phase === 'cooldown' ? (
-        <Cooldown a={a} exercises={st.exercises} onFinish={finish} />
+        <Cooldown a={a} exercises={st.exercises} settings={st.settings} onFinish={finish} />
       ) : resting ? (
         <div className="rest">
           <div className="label accent">Rest / {HYPE[(a.cur.e + a.cur.s) % HYPE.length]}</div>
@@ -263,9 +264,11 @@ export default function Workout({ onMinimize, onDone }) {
 
           <div className="numfields">
             {ex.equipment !== 'bodyweight' && (
-              <Stepper label="Weight" unit="kg" step={2.5} value={set.w} onChange={(v) => {
-                const max = st.settings.machineMax;
-                if (ex.equipment === 'machine' && v > max) { toast(`Machine tops out at ${max} kg`, 'bad'); v = max; }
+              <Stepper label="Weight" unit="kg" step={stepFor(st, ex)} value={set.w} onChange={(v) => {
+                const max = maxFor(st, ex);
+                // +/- buttons walk the machine's real weights (77, 73, 69...); typing a number is left as typed.
+                if (ex.equipment === 'machine' && v !== '' && set.w !== '' && Math.abs(Math.abs(v - set.w) - stepFor(st, ex)) < 0.01) v = machineNext(st, set.w, v > set.w ? 1 : -1);
+                if (v > max) { toast(ex.equipment === 'machine' ? `Machine tops out at ${max} kg` : `Your max here is ${max} kg. Grab a dumbbell to go heavier.`, 'bad'); v = max; }
                 updateSet(e, s, { w: v, edited: true });
               }} />
             )}
@@ -464,9 +467,33 @@ function Warmup({ a, settings }) {
   );
 }
 
-function Cooldown({ a, exercises, onFinish }) {
-  const segs = useMemo(() => stretchPlan(exercises, a.entries, { didBag: !!a.warmup?.rounds }), [a.id]);
+function StretchSetup({ settings, onStart, onSkip }) {
+  const [where, setWhere] = useState(settings.stretchWhere || 'mat');
+  const [posture, setPosture] = useState(false);
+  const extra = Math.round(planSecs(POSTURE.filter((x) => x.where === 'any' || x.where === where).flatMap((x) => (x.sides ? [x, x] : [x]))) / 60);
+  return (
+    <div className="phase calm stretch-setup">
+      <div className="label accent">Cool-down stretch</div>
+      <h2 className="h2">How are you stretching?</h2>
+      <div className="seg full big">
+        <button className={where === 'mat' ? 'on' : ''} onClick={() => setWhere('mat')}>On the mat</button>
+        <button className={where === 'stand' ? 'on' : ''} onClick={() => setWhere('stand')}>Standing</button>
+      </div>
+      <label className="setting">
+        <span>Shoulders feel sore? Add posture stretches <span className="muted">(+{extra} min)</span></span>
+        <input type="checkbox" checked={posture} onChange={(e) => setPosture(e.target.checked)} />
+      </label>
+      <button className="btn primary xl block" onClick={() => onStart({ where, posture })}>Start stretch</button>
+      <button className="btn quiet block" onClick={onSkip}>Skip stretch & finish</button>
+    </div>
+  );
+}
+
+function Cooldown({ a, exercises, settings, onFinish }) {
+  const o = a.cooldownOpts;
+  const segs = useMemo(() => stretchPlan(exercises, a.entries, { didBag: !!a.warmup?.rounds, where: o?.where, posture: o?.posture }), [a.id, o?.where, o?.posture]);
   const done = (ps, complete) => { endCooldown({ complete, secs: Math.round(ps.el) }); onFinish(); };
+  if (!o) return <StretchSetup settings={settings} onStart={(opts) => { unlockAudio(); beginStretch(opts); }} onSkip={() => { endCooldown({ complete: false, secs: 0 }); onFinish(); }} />;
   return (
     <TimedPhase
       segs={segs}

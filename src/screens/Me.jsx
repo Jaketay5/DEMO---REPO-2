@@ -89,6 +89,8 @@ export default function Me() {
       <section className="panel">
         <label className="setting"><span>Multi-press machine max (kg)</span>
           <input inputMode="decimal" value={s.machineMax} onChange={(e) => setS('machineMax', Number(e.target.value) || 0)} /></label>
+        <label className="setting sub"><span>Machine weight step (kg)</span>
+          <input inputMode="decimal" value={s.machineStep ?? 4} onChange={(e) => setS('machineStep', Number(e.target.value) || 4)} /></label>
         <label className="setting"><span>Workouts per week goal</span>
           <input inputMode="numeric" value={s.weeklyGoal} onChange={(e) => setS('weeklyGoal', Math.max(1, Number(e.target.value) || 1))} /></label>
         <label className="setting"><span>Session countdown (min)</span>
