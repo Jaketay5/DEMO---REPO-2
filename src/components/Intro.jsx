@@ -70,6 +70,7 @@ export default function Intro({ title, sub, onDone }) {
           transform: `scale(${0.55 + 0.45 * logoIn + 0.5 * logoOut})`,
           filter: `blur(${logoOut * 10}px) drop-shadow(0 0 ${18 + 14 * Math.sin(t * 6)}px rgba(212,255,63,.45))`,
         }}>
+          <div className="intro-head-sil" />
           <div className="intro-dog" style={{ backgroundPosition: `${(t / 1.6) * 100}% 50%` }} />
         </div>
         <div className="intro-text" style={{

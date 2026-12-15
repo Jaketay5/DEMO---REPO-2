@@ -405,11 +405,13 @@ input[type='range'].range { padding: 0; min-height: var(--touch); border: 0; bac
 .intro-arcs { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(9px) saturate(1.15); transform: scale(1.04); }
 .intro-center { position: absolute; inset: 0; display: grid; place-items: center; }
 .intro-center > * { grid-area: 1 / 1; }
-.intro-glow { width: min(46vw, 220px); aspect-ratio: 580 / 640; will-change: transform, opacity, filter; }
-.intro-dog { width: 100%; height: 100%;
+.intro-glow { position: relative; width: min(62vw, 300px); aspect-ratio: 786 / 640; will-change: transform, opacity, filter; }
+.intro-glow > div { position: absolute; inset: 0; }
+.intro-head-sil { background: #303030; -webkit-mask: url(/head-sil.png) center / contain no-repeat; mask: url(/head-sil.png) center / contain no-repeat; }
+.intro-dog {
   background: linear-gradient(120deg, #FF513B 0%, #D4FF3F 30%, #F4F4F0 50%, #D4FF3F 70%, #FF513B 100%);
   background-size: 300% 100%;
-  -webkit-mask: url(/dog-mask.png) center / contain no-repeat; mask: url(/dog-mask.png) center / contain no-repeat; }
+  -webkit-mask: url(/head-light.png) center / contain no-repeat; mask: url(/head-light.png) center / contain no-repeat; }
 .intro-text { text-align: center; padding: 0 24px; will-change: transform, opacity, filter; }
 .intro-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: clamp(56px, 18vw, 96px); line-height: .9; text-transform: uppercase; color: #D4FF3F; }
 .intro-sub { margin-top: 12px; font-family: 'Space Grotesk', sans-serif; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #F4F4F0; opacity: .8; }
