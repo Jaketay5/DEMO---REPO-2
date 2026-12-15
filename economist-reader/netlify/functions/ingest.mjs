@@ -16,7 +16,7 @@ export default async (req) => {
   if (req.method === 'GET') {
     // tell the script which slices are already here, counted from the slices themselves
     for (const i of Object.values(index)) {
-      if (i.complete) i.done = [...Array(i.parts).keys()];
+      if (i.complete && !(i.redo && !i.redoCopied)) i.done = [...Array(i.parts).keys()];
       else {
         const { blobs } = await store.list({ prefix: `pdf/${i.fileId}/` });
         i.done = blobs.map((x) => Number(x.key.split('/').pop()));
@@ -50,6 +50,12 @@ export default async (req) => {
     for (const x of blobs) await store.delete(x.key);
     await store.delete(`state/${b.fileId}`);
     delete index[b.fileId];
+    await store.setJSON('index', index);
+    return Response.json({ ok: true });
+  }
+  if (b.action === 'redo') {
+    // copy again and prepare again, keeping the current version readable meanwhile
+    if (index[b.fileId]) Object.assign(index[b.fileId], { redo: true, redoCopied: false });
     await store.setJSON('index', index);
     return Response.json({ ok: true });
   }
@@ -101,6 +107,7 @@ export default async (req) => {
   const complete = have >= parts;
   const fresh = (await store.get('index', { type: 'json' })) || {};
   fresh[b.fileId] = { ...(fresh[b.fileId] || {}), fileId: b.fileId, name: b.name, date, size, parts, complete };
+  if (complete && fresh[b.fileId].redo) fresh[b.fileId].redoCopied = true;
   await store.setJSON('index', fresh);
   return Response.json({ ok: true, complete });
 };

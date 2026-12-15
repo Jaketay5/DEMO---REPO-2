@@ -61,8 +61,10 @@ function buildLines(items, cols) {
   for (const it of sorted) {
     const col = colOf(it.x);
     let line = null;
-    for (let i = lines.length - 1; i >= 0 && i >= lines.length - 12; i--) {
+    // a drop cap is always its own line (it sits beside two lines of text, not inside one)
+    for (let i = lines.length - 1; it.kind !== 'dropcap' && i >= 0 && i >= lines.length - 12; i--) {
       const l = lines[i];
+      if (l.kind === 'dropcap') continue;
       if (l.col === col && Math.abs(l.y - it.y) < 1.5 && it.x >= l.x - 1 && it.x - l.xEnd < 25) {
         line = l;
         break;
