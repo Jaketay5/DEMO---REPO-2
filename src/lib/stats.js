@@ -198,7 +198,9 @@ export function sessionTotals(s) {
 // Weekly sets per muscle: primary = 1, secondary = 0.5
 export function muscleVolume(state, from = weekStart(), to = Infinity) {
   const vol = {};
-  for (const s of state.sessions) {
+  // Count the workout in progress too, so the map fills in set by set.
+  const all = state.active ? [...state.sessions, state.active] : state.sessions;
+  for (const s of all) {
     if (s.start < from || s.start >= to) continue;
     for (const e of s.entries) {
       const ex = state.exercises[e.exId];

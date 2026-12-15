@@ -185,12 +185,21 @@ function Body() {
   const ws = weekStart();
   const thisW = muscleVolume(st, ws);
   const lastW = muscleVolume(st, weekStart(ws - DAY), ws);
+  const [wk, setWk] = useState('this');
   const rows = Object.keys(MUSCLES).map((m) => ({ m, v: thisW[m] || 0, l: lastW[m] || 0 })).filter((r) => r.v || r.l).sort((a, b) => b.v - a.v);
+  const empty = !Object.keys(thisW).length;
   return (
     <>
       <section className="panel">
-        <span className="label">This week</span>
-        <MuscleMap values={thisW} max={12} size={130} labels />
+        <div className="panel-head">
+          <span className="label">{wk === 'this' ? 'This week' : 'Last week'}</span>
+          <div className="seg" style={{ whiteSpace: 'nowrap' }}>
+            <button className={wk === 'this' ? 'on' : ''} onClick={() => setWk('this')}>This wk</button>
+            <button className={wk === 'last' ? 'on' : ''} onClick={() => setWk('last')}>Last wk</button>
+          </div>
+        </div>
+        <MuscleMap values={wk === 'this' ? thisW : lastW} max={12} size={130} labels />
+        {wk === 'this' && empty && <div className="small muted">Fresh week. The map resets every Monday and lights up as you log sets.</div>}
       </section>
       <section className="panel">
         <div className="panel-head"><span className="label">Sets per muscle</span><span className="label accent">Target 10-20 / wk</span></div>
@@ -202,7 +211,7 @@ function Body() {
             <span className="bar-v">{r.v}{r.l ? <small className="muted"> / {r.l}</small> : null}</span>
           </div>
         ))}
-        <div className="small muted">This week / last week. Primary muscle counts 1 set, secondary 0.5.</div>
+        <div className="small muted">Big number is this week, small is last week. Sets count as soon as you log them. Primary muscle counts 1 set, secondary 0.5.</div>
       </section>
     </>
   );
