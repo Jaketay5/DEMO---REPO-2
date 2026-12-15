@@ -170,11 +170,10 @@ export default function Intro({ title, sub, onDone }) {
           opacity: logoIn * (1 - logoOut),
           transform: `scale(${0.7 + 0.3 * logoIn + 0.35 * logoOut + 0.015 * breathe})`,
           filter: `blur(${(1 - logoIn) * 6 + logoOut * 12}px)`
-            + ` drop-shadow(0 0 ${16 + 8 * breathe}px rgba(123,61,255,.55))`
-            + ` drop-shadow(0 0 ${6 + 4 * breathe}px rgba(212,255,63,.45))`,
+            + ` drop-shadow(0 0 ${16 + 8 * breathe}px rgba(212,255,63,.45))`,
         }}>
           <div className="intro-head-sil" />
-          <div className="intro-dog" style={{ backgroundPosition: `${(t / 2.2) * 100}% ${50 + 20 * breathe}%` }} />
+          <div className="intro-dog" style={{ backgroundPosition: `${100 - (t / 1.8) * 100}% 50%` }} />
         </div>
         <div className="intro-text" style={{
           opacity: textIn * (1 - textOut * 0.85),

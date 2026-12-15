@@ -407,10 +407,10 @@ input[type='range'].range { padding: 0; min-height: var(--touch); border: 0; bac
 .intro-center > * { grid-area: 1 / 1; }
 .intro-glow { position: relative; width: min(46vw, 210px); aspect-ratio: 786 / 640; will-change: transform, opacity, filter; }
 .intro-glow > div { position: absolute; inset: 0; }
-.intro-head-sil { background: #2A2440; -webkit-mask: url(/head-sil.png) center / contain no-repeat; mask: url(/head-sil.png) center / contain no-repeat; }
+.intro-head-sil { background: #262626; -webkit-mask: url(/head-sil.png) center / contain no-repeat; mask: url(/head-sil.png) center / contain no-repeat; }
 .intro-dog {
-  background: linear-gradient(125deg, #FFB33F 0%, #D4FF3F 22%, #9BE8FF 42%, #7B3DFF 58%, #D4FF3F 78%, #FFB33F 100%);
-  background-size: 300% 300%;
+  background: linear-gradient(115deg, #D4FF3F 0%, #D4FF3F 42%, #F3FFC2 50%, #D4FF3F 58%, #D4FF3F 100%);
+  background-size: 300% 100%;
   -webkit-mask: url(/head-light.png) center / contain no-repeat; mask: url(/head-light.png) center / contain no-repeat; }
 .intro-text { text-align: center; padding: 0 24px; will-change: transform, opacity, filter; }
 .intro-title { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; font-size: clamp(56px, 18vw, 96px); line-height: .9; text-transform: uppercase; color: #D4FF3F; }
