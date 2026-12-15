@@ -22,11 +22,23 @@ export default async (req) => {
   }
   parts.length = 0;
 
-  const issue = await processPdf(data, {
-    name: item.name,
-    saveImage: (key, buf) => store.set(`img/${key}`, buf),
-    log: (m) => console.log(`[${item.name}] ${m}`),
-  });
+  console.log(`[${item.name}] preparing ${data.length} bytes`);
+  let issue;
+  try {
+    issue = await processPdf(data, {
+      name: item.name,
+      saveImage: (key, buf) => store.set(`img/${key}`, buf),
+      log: (m) => console.log(`[${item.name}] ${m}`),
+    });
+  } catch (e) {
+    console.error(`[${item.name}] failed`, e);
+    const ix = (await store.get('index', { type: 'json' })) || {};
+    if (ix[fileId]) {
+      ix[fileId].error = String(e && e.stack ? e.stack : e).slice(0, 500);
+      await store.setJSON('index', ix);
+    }
+    throw e;
+  }
   await store.setJSON(`issue/${issue.id}`, issue);
 
   index = (await store.get('index', { type: 'json' })) || {};

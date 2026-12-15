@@ -30,8 +30,8 @@ export default async (req) => {
     if (!index[b.fileId]?.complete) return Response.json({ error: 'not complete' }, { status: 400 });
     index[b.fileId].processing = Date.now();
     await store.setJSON('index', index);
-    await kick();
-    return Response.json({ ok: true });
+    const k = await kick();
+    return Response.json({ ok: true, kick: k.status });
   }
 
   if (b.action === 'drop') {
@@ -64,7 +64,7 @@ export default async (req) => {
   const complete = done.size === parts;
   index[b.fileId] = { fileId: b.fileId, name: b.name, date, size, parts, done: [...done], complete, processing: complete ? Date.now() : null };
   await store.setJSON('index', index);
-  if (complete) await kick(); // turn the PDF into articles on the server
+  if (complete) console.log('kick', b.name, (await kick()).status); // turn the PDF into articles on the server
   return Response.json({ ok: true, complete });
 };
 

@@ -111,7 +111,7 @@ function Shell() {
   const syncNow = useCallback(async () => {
     setSync({ state: 'checking', msg: '' });
     try {
-      const { issues: remote, preparing } = await listRemote();
+      const { issues: remote, preparing, problems } = await listRemote();
       const have = new Set((await listIssues()).map((i) => i.id));
       for (const r of remote.slice(0, KEEP)) {
         if (have.has(r.id)) continue;
@@ -119,7 +119,7 @@ function Shell() {
         await putIssue(await getRemoteIssue(r.id));
         await refresh();
       }
-      setSync({ state: 'done', msg: remote.length ? '' : 'none', preparing: preparing || [] });
+      setSync({ state: 'done', msg: remote.length ? '' : 'none', preparing: preparing || [], problems: problems || [] });
     } catch (e) {
       if (e.message === 'LOCKED') setAuth('locked');
       setSync({ state: 'error', msg: e.message });
@@ -141,6 +141,12 @@ function Shell() {
     ) : sync.state === 'getting' ? (
       <div className="sync">
         <div className="sync-ok">Getting the {sync.msg} issue…</div>
+      </div>
+    ) : sync.state === 'done' && sync.problems && sync.problems.length ? (
+      <div className="sync">
+        <div className="err">
+          Couldn't prepare the {sync.problems.map((p) => fmtDate(p.date)).join(', ')} issue: {sync.problems[0].error.split('\n')[0]}
+        </div>
       </div>
     ) : sync.state === 'done' && sync.preparing && sync.preparing.length ? (
       <div className="sync">

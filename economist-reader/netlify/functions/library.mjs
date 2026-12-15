@@ -31,8 +31,9 @@ export default async (req) => {
     .filter((i) => i.processed)
     .map((i) => ({ id: i.processed, date: i.processed, name: i.name, articles: i.articles }))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
-  const preparing = all.filter((i) => !i.processed).map((i) => i.date);
-  return Response.json({ issues: ready, preparing }, { headers: { 'Cache-Control': 'no-store' } });
+  const preparing = all.filter((i) => !i.processed && !i.error).map((i) => i.date);
+  const problems = all.filter((i) => !i.processed && i.error).map((i) => ({ date: i.date, error: i.error }));
+  return Response.json({ issues: ready, preparing, problems }, { headers: { 'Cache-Control': 'no-store' } });
 };
 
 export const config = { path: ['/api/library', '/api/img'] };
