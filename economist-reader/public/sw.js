@@ -1,8 +1,16 @@
 // Keeps the app itself on the phone so it opens with no connection.
 // Issues and pictures live in the app's own storage; this only covers the page, code and fonts.
-const CACHE = 'weekly-shell-v1';
+const CACHE = 'weekly-shell-v2';
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon-180.png', '/icon-512.png'])));
+  // save the page and every code/style file it loads, so the very next open works offline
+  e.waitUntil(
+    (async () => {
+      const c = await caches.open(CACHE);
+      const html = await (await fetch('/', { cache: 'no-store' })).text();
+      const files = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1]);
+      await c.addAll(['/', '/manifest.webmanifest', '/icon-180.png', '/icon-512.png', ...files]);
+    })()
+  );
   self.skipWaiting();
 });
 self.addEventListener('activate', (e) => {
