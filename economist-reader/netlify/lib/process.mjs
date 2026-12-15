@@ -8,24 +8,41 @@ export function issueDateFromName(name) {
   return m ? m[1] : new Date().toISOString().slice(0, 10);
 }
 
-// saveImage(key, Buffer) is awaited for every picture; returns the issue JSON.
-export async function processPdf(data, { name, saveImage, log = () => {} }) {
-  const id = issueDateFromName(name);
+async function openPdf(data) {
   const task = pdfjs.getDocument({ data, fontExtraProperties: true, isEvalSupported: false, verbosity: 0 });
-  const doc = await task.promise;
+  return { task, doc: await task.promise };
+}
+
+// Step 1: read the articles. Returns the issue (ready to read) and the picture jobs.
+export async function parsePdf(data, name) {
+  const id = issueDateFromName(name);
+  const { task, doc } = await openPdf(data);
   const parsed = await parseIssue(doc, pdfjs.OPS, {});
-  log(`parsed ${parsed.articles.length} articles`);
-
-  const byPage = new Map();
-  parsed.articles.forEach((a) =>
+  await task.destroy().catch(() => {});
+  const jobs = new Map(); // page -> crops
+  const add = (page, job) => (jobs.has(page) ? jobs.get(page).push(job) : jobs.set(page, [job]));
+  add(1, { key: `${id}/cover`, cover: true });
+  const articles = parsed.articles.map((a) => {
+    const images = [];
     a.images.forEach((img, n) => {
-      if (!byPage.has(img.page)) byPage.set(img.page, []);
-      byPage.get(img.page).push({ a, img, n });
-    })
-  );
-  byPage.set(1, [...(byPage.get(1) || []), { cover: true }]);
+      if (img.w < 10 || img.h < 10) return;
+      const key = `${id}/${a.id}/${n}`;
+      add(img.page, { key, x: img.x, y: img.y, w: img.w, h: img.h });
+      const { page, x, y, w, h, ...rest } = img;
+      images.push({ ...rest, ratio: img.h / img.w, key });
+    });
+    return { ...a, images };
+  });
+  const issue = { id, date: id, name, cover: parsed.cover, remote: true, importedAt: Date.now(), articles };
+  return { issue, jobs: [...jobs.entries()].sort((x, y) => x[0] - y[0]).map(([page, crops]) => ({ page, crops })) };
+}
 
-  for (const pno of [...byPage.keys()].sort((x, y) => x - y)) {
+// Step 2..n: cut out pictures for jobs[from...] until the deadline. Returns the next job index.
+export async function renderJobs(data, jobs, from, saveImage, deadline) {
+  const { task, doc } = await openPdf(data);
+  let i = from;
+  for (; i < jobs.length && Date.now() < deadline; i++) {
+    const { page: pno, crops } = jobs[i];
     const page = await doc.getPage(pno);
     const scale = 2.2;
     const vp = page.getViewport({ scale });
@@ -34,44 +51,33 @@ export async function processPdf(data, { name, saveImage, log = () => {} }) {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport: vp, canvas }).promise;
-    for (const job of byPage.get(pno)) {
-      if (job.cover) {
+    for (const c of crops) {
+      if (c.cover) {
         const w = 700;
-        const c = createCanvas(w, Math.round((canvas.height / canvas.width) * w));
-        c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
-        await saveImage(`${id}/cover`, await c.encode('jpeg', 80));
+        const out = createCanvas(w, Math.round((canvas.height / canvas.width) * w));
+        out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height);
+        await saveImage(c.key, await out.encode('jpeg', 80));
         continue;
       }
-      const { img, a, n } = job;
-      const sx = Math.max(0, img.x * scale);
-      const sy = Math.max(0, img.y * scale);
-      const sw = Math.min(canvas.width - sx, img.w * scale);
-      const sh = Math.min(canvas.height - sy, img.h * scale);
-      if (sw < 20 || sh < 20) continue;
+      const sx = Math.max(0, c.x * scale);
+      const sy = Math.max(0, c.y * scale);
+      const sw = Math.min(canvas.width - sx, c.w * scale);
+      const sh = Math.min(canvas.height - sy, c.h * scale);
+      if (sw < 4 || sh < 4) continue;
       const k = Math.min(1, 1100 / sw);
-      const c = createCanvas(Math.round(sw * k), Math.round(sh * k));
-      c.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, c.width, c.height);
-      await saveImage(`${id}/${a.id}/${n}`, await c.encode('jpeg', 82));
-      img.ok = true;
-      img.ratio = c.height / c.width;
+      const out = createCanvas(Math.max(1, Math.round(sw * k)), Math.max(1, Math.round(sh * k)));
+      out.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+      await saveImage(c.key, await out.encode('jpeg', 82));
     }
     page.cleanup();
   }
   await task.destroy().catch(() => {});
+  return i;
+}
 
-  return {
-    id,
-    date: id,
-    name,
-    cover: parsed.cover,
-    remote: true,
-    importedAt: Date.now(),
-    articles: parsed.articles.map((a) => ({
-      ...a,
-      images: a.images
-        .map((img, n) => ({ img, n }))
-        .filter(({ img }) => img.ok)
-        .map(({ img: { page, x, y, w, h, ok, ...rest }, n }) => ({ ...rest, key: `${id}/${a.id}/${n}` })),
-    })),
-  };
+// One-shot version (used by the local test).
+export async function processPdf(data, { name, saveImage }) {
+  const { issue, jobs } = await parsePdf(data, name);
+  await renderJobs(data, jobs, 0, saveImage, Infinity);
+  return issue;
 }

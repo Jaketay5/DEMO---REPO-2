@@ -119,13 +119,29 @@ function Shell() {
         await putIssue(await getRemoteIssue(r.id));
         await refresh();
       }
-      // restart preparing anything that has been waiting more than 6 minutes
-      const stuck = (preparing || []).filter((p) => !p.since || Date.now() - p.since > 6 * 60 * 1000);
-      for (const p of stuck) {
-        await fetch('/api/library', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileId: p.fileId }) });
-        const r = await fetch('/api/process', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileId: p.fileId }) });
-        if (r.status !== 202 && r.status !== 200) throw new Error(`the server can't prepare issues yet (code ${r.status})`);
+      // help the site prepare new issues, newest first; each call is one ~40 s step
+      for (const p of (preparing || []).slice(0, KEEP)) {
+        let r = { done: false };
+        let shown = have.has(p.date);
+        while (!r.done) {
+          setSync({ state: 'preparing', msg: fmtDate(p.date), pct: r.progress || p.progress || 0, readable: shown });
+          const res = await fetch('/api/library', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ fileId: p.fileId }),
+          });
+          if (res.status === 401) throw new Error('LOCKED');
+          r = await res.json().catch(() => ({ error: `server error ${res.status}` }));
+          if (r.error) throw new Error(r.error);
+          if (r.id && !shown) {
+            await putIssue(await getRemoteIssue(r.id));
+            await refresh();
+            shown = true;
+          }
+        }
+        if (shown) await putIssue(await getRemoteIssue(r.id)); // pictures are all in now
       }
+      await refresh();
       setSync({ state: 'done', msg: remote.length ? '' : 'none', preparing: preparing || [], problems: problems || [] });
     } catch (e) {
       if (e.message === 'LOCKED') setAuth('locked');
@@ -144,6 +160,14 @@ function Shell() {
         <button className="sync-btn" onClick={syncNow}>
           Try again
         </button>
+      </div>
+    ) : sync.state === 'preparing' ? (
+      <div className="sync">
+        <div className="sync-ok">
+          {sync.readable
+            ? `The ${sync.msg} issue is readable now. Adding its pictures (${Math.round(sync.pct * 100)}%)…`
+            : `Reading in the ${sync.msg} issue… usually under a minute.`}
+        </div>
       </div>
     ) : sync.state === 'getting' ? (
       <div className="sync">

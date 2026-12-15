@@ -1,10 +1,11 @@
 import { getStore } from '@netlify/blobs';
 import { isIngest } from '../lib/auth.mjs';
+import { prepareStep } from '../lib/prepare.mjs';
 
 // Called by the Google Apps Script that runs under the reader's Google account.
 // GET: what we already hold. POST: copy one 5 MB slice of a Drive PDF into Blobs,
 // using a short-lived Drive token the script passes along (never stored).
-// When the last slice lands, /api/process turns the PDF into articles.
+// action 'process' prepares the issue in ~40 s steps (call until done).
 export const PART = 5 * 1024 * 1024;
 
 export default async (req) => {
@@ -19,20 +20,7 @@ export default async (req) => {
   const size = Number(b.size);
   const parts = Math.ceil(size / PART);
 
-  const kick = () =>
-    fetch(new URL('/api/process', req.url), {
-      method: 'POST',
-      headers: { 'x-ingest-key': req.headers.get('x-ingest-key'), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ fileId: b.fileId }),
-    });
-
-  if (b.action === 'process') {
-    if (!index[b.fileId]?.complete) return Response.json({ error: 'not complete' }, { status: 400 });
-    index[b.fileId].processing = Date.now();
-    await store.setJSON('index', index);
-    const k = await kick();
-    return Response.json({ ok: true, kick: k.status });
-  }
+  if (b.action === 'process') return Response.json(await prepareStep(b.fileId));
 
   if (b.action === 'drop') {
     const old = index[b.fileId];
@@ -62,9 +50,8 @@ export default async (req) => {
   done.add(part);
   const date = (String(b.name).match(/\d{4}-\d{2}-\d{2}/) || [''])[0];
   const complete = done.size === parts;
-  index[b.fileId] = { fileId: b.fileId, name: b.name, date, size, parts, done: [...done], complete, processing: complete ? Date.now() : null };
+  index[b.fileId] = { fileId: b.fileId, name: b.name, date, size, parts, done: [...done], complete };
   await store.setJSON('index', index);
-  if (complete) console.log('kick', b.name, (await kick()).status); // turn the PDF into articles on the server
   return Response.json({ ok: true, complete });
 };
 

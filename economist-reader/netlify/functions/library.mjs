@@ -1,5 +1,6 @@
 import { getStore } from '@netlify/blobs';
 import { isAuthed, denied } from '../lib/auth.mjs';
+import { prepareStep } from '../lib/prepare.mjs';
 
 // GET /api/library            -> issues ready to read
 // GET /api/library?issue=DATE -> one issue (articles, ready to show)
@@ -28,19 +29,19 @@ export default async (req) => {
   const index = (await store.get('index', { type: 'json' })) || {};
   const all = Object.values(index);
   if (req.method === 'POST') {
-    // the app asks to (re)start preparing an issue that seems stuck
+    // the app helps prepare an issue: one ~40 s step per call
     const { fileId } = await req.json().catch(() => ({}));
-    if (!index[fileId]?.complete) return Response.json({ error: 'unknown' }, { status: 400 });
-    index[fileId].processing = Date.now();
-    await store.setJSON('index', index);
-    return Response.json({ ok: true });
+    return Response.json(await prepareStep(fileId));
   }
   const ready = all
     .filter((i) => i.processed)
     .map((i) => ({ id: i.processed, date: i.processed, name: i.name, articles: i.articles }))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
-  const preparing = all.filter((i) => !i.processed && !i.error && i.complete).map((i) => ({ fileId: i.fileId, date: i.date, since: i.processing || 0 }));
-  const problems = all.filter((i) => !i.processed && i.error).map((i) => ({ date: i.date, error: i.error }));
+  const preparing = all
+    .filter((i) => i.complete && !i.imagesDone && !i.error)
+    .map((i) => ({ fileId: i.fileId, date: i.date, readable: !!i.processed, progress: i.progress || 0 }))
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+  const problems = all.filter((i) => i.error).map((i) => ({ date: i.date, error: i.error }));
   return Response.json({ issues: ready, preparing, problems }, { headers: { 'Cache-Control': 'no-store' } });
 };
 
