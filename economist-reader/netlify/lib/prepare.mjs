@@ -124,7 +124,7 @@ export async function prepareStep(fileId, budgetMs = 40000) {
 
     const done = st.phase === 'pictures' && st.next >= st.jobs.length;
     const progress = st.phase === 'read' ? 0.5 * ((st.nextPage - 1) / (st.total || 1)) : 0.5 + 0.5 * (st.next / (st.jobs.length || 1));
-    await save({ progress, imagesDone: done, lockUntil: 0 });
+    await save({ progress, imagesDone: done, lockUntil: 0, ...(done ? { finishedAt: Date.now() } : {}) });
     if (done) {
       for (let i = 0; i < item.parts; i++) await store.delete(`pdf/${fileId}/${i}`);
       await store.delete(`state/${fileId}`);

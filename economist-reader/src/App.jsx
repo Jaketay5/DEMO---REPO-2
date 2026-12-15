@@ -7,7 +7,7 @@ import Saved from './screens/Saved.jsx';
 import Search from './screens/Search.jsx';
 import { importPdf } from './lib/importer.js';
 import { checkSession, listRemote, getRemoteIssue, unlock } from './lib/remote.js';
-import { kvSet, listIssues, putIssue } from './lib/db.js';
+import { deleteIssue, kvSet, listIssues, putIssue } from './lib/db.js';
 import { fmtDate } from './lib/util.js';
 
 const KEEP = 5; // newest issue + the 4 before it
@@ -108,22 +108,25 @@ function Shell() {
   const importFile = (file) => run(file.name, async () => new Uint8Array(await file.arrayBuffer()));
 
   // The site prepares every issue; the app just fetches what it doesn't have yet.
+  // The site holds finished issues only. Mirror exactly that list: add new ones, replace changed ones,
+  // drop anything the site no longer has (e.g. old empty copies).
   const syncNow = useCallback(async () => {
-    setSync({ state: 'checking', msg: '' });
     try {
-      const { issues: remote, preparing, problems, copying } = await listRemote();
-      const have = new Set((await listIssues()).map((i) => i.id));
-      for (const r of remote.slice(0, KEEP)) {
-        if (have.has(r.id)) continue;
-        setSync({ state: 'getting', msg: fmtDate(r.date) });
-        await putIssue(await getRemoteIssue(r.id));
-        await refresh();
+      const { issues: remote } = await listRemote();
+      const local = await listIssues();
+      const want = remote.slice(0, KEEP);
+      for (const l of local) {
+        const r = want.find((x) => x.id === l.id);
+        if (l.remote && (!r || !l.articles?.length)) await deleteIssue(l.id);
+      }
+      const byId = Object.fromEntries((await listIssues()).map((i) => [i.id, i]));
+      for (const r of want) {
+        const l = byId[r.id];
+        if (!l || l.version !== r.importedAt) await putIssue({ ...(await getRemoteIssue(r.id)), version: r.importedAt });
       }
       await refresh();
-      setSync({ state: 'done', msg: remote.length ? '' : 'none', preparing: preparing || [], problems: problems || [], copying: copying || 0 });
     } catch (e) {
       if (e.message === 'LOCKED') setAuth('locked');
-      setSync({ state: 'error', msg: e.message });
     }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -131,45 +134,7 @@ function Shell() {
     if (auth === 'open') syncNow();
   }, [auth, syncNow]);
 
-  const syncBanner =
-    sync.state === 'error' ? (
-      <div className="sync">
-        <div className="err">Couldn't get new issues: {sync.msg}</div>
-        <button className="sync-btn" onClick={syncNow}>
-          Try again
-        </button>
-      </div>
-    ) : sync.state === 'preparing' ? (
-      <div className="sync">
-        <div className="sync-ok">
-          {sync.readable
-            ? `The ${sync.msg} issue is readable now. Adding its pictures (${Math.round(sync.pct * 100)}%)…`
-            : `Reading in the ${sync.msg} issue… usually under a minute.`}
-        </div>
-      </div>
-    ) : sync.state === 'getting' ? (
-      <div className="sync">
-        <div className="sync-ok">Getting the {sync.msg} issue…</div>
-      </div>
-    ) : sync.state === 'done' && sync.problems && sync.problems.length ? (
-      <div className="sync">
-        <div className="err">
-          Couldn't prepare the {sync.problems.map((p) => fmtDate(p.date)).join(', ')} issue: {sync.problems[0].error.split('\n')[0]}
-        </div>
-      </div>
-    ) : sync.state === 'done' && sync.preparing && sync.preparing.length ? (
-      <div className="sync">
-        <div className="sync-ok">Preparing {sync.preparing.length === 1 ? 'a new issue' : `${sync.preparing.length} new issues`}. Pull down to refresh in a few minutes.</div>
-      </div>
-    ) : sync.state === 'done' && sync.copying ? (
-      <div className="sync">
-        <div className="sync-ok">Still copying {sync.copying} issue{sync.copying > 1 ? 's' : ''} from Drive. This finishes on its own within a few hours.</div>
-      </div>
-    ) : sync.state === 'done' && sync.msg === 'none' && issues && !issues.length ? (
-      <div className="sync">
-        <div className="sync-ok">Waiting for the first issues from your Drive folder.</div>
-      </div>
-    ) : null;
+  const syncBanner = null; // nothing to show: issues appear only when they are finished
 
   const current = open && (issues || []).find((i) => i.id === open.issueId);
   const art = current && current.articles.find((a) => a.id === open.articleId);

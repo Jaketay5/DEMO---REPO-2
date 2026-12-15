@@ -69,11 +69,7 @@ export default function Library({ onPickIssue, sync, syncNow, importFile, busy }
       <section className="lib-section">
         <h2 className="lib-h">From your Drive folder</h2>
         <div className="panel">
-          <p>New issues are collected from your Economist folder every day and appear here by themselves. The newest 5 are kept.</p>
-          <button className="btn ghost small" onClick={syncNow} disabled={!!busy || sync.state === 'checking' || sync.state === 'getting'}>
-            {sync.state === 'checking' ? 'Checking…' : sync.state === 'getting' ? `Getting ${sync.msg}…` : 'Check now'}
-          </button>
-          {sync.state === 'error' && <p className="err">{sync.msg}</p>}
+          <p>Each week the new issue from your Drive folder is prepared on the site and shows up here, ready to read. The newest 5 are kept.</p>
         </div>
       </section>
 
