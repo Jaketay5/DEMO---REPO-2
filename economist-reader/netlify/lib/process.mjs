@@ -1,7 +1,7 @@
 // Server-side version of the phone importer: PDF in, articles + JPEG pictures out.
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { createCanvas } from '@napi-rs/canvas';
-import { parseIssue } from '../../src/parser/parse.js';
+import { parseIssue, extractPage, buildIssue } from '../../src/parser/parse.js';
 
 export function issueDateFromName(name) {
   const m = String(name).match(/(\d{4}-\d{2}-\d{2})/);
@@ -13,12 +13,34 @@ async function openPdf(data) {
   return { task, doc: await task.promise };
 }
 
-// Step 1: read the articles. Returns the issue (ready to read) and the picture jobs.
+// Read pages [from..] until the deadline. Returns { pages, next, total }.
+export async function extractPages(data, from, deadline) {
+  const { task, doc } = await openPdf(data);
+  const fonts = {};
+  const pages = [];
+  let p = from;
+  for (; p <= doc.numPages && (p === from || Date.now() < deadline); p++) pages.push(await extractPage(doc, p, pdfjs.OPS, fonts));
+  const total = doc.numPages;
+  await task.destroy().catch(() => {});
+  return { pages, next: p, total };
+}
+
+// Build the issue (ready to read) and the picture jobs from extracted pages.
+export function assemble(pages, name) {
+  const id = issueDateFromName(name);
+  return fromParsed(buildIssue(pages), id, name);
+}
+
+// Step 1 (one go): read the articles. Returns the issue (ready to read) and the picture jobs.
 export async function parsePdf(data, name) {
   const id = issueDateFromName(name);
   const { task, doc } = await openPdf(data);
   const parsed = await parseIssue(doc, pdfjs.OPS, {});
   await task.destroy().catch(() => {});
+  return fromParsed(parsed, id, name);
+}
+
+function fromParsed(parsed, id, name) {
   const jobs = new Map(); // page -> crops
   const add = (page, job) => (jobs.has(page) ? jobs.get(page).push(job) : jobs.set(page, [job]));
   add(1, { key: `${id}/cover`, cover: true });
@@ -41,7 +63,7 @@ export async function parsePdf(data, name) {
 export async function renderJobs(data, jobs, from, saveImage, deadline) {
   const { task, doc } = await openPdf(data);
   let i = from;
-  for (; i < jobs.length && Date.now() < deadline; i++) {
+  for (; i < jobs.length && (i === from || Date.now() < deadline); i++) {
     const { page: pno, crops } = jobs[i];
     const page = await doc.getPage(pno);
     const scale = 2.2;

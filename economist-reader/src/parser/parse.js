@@ -174,49 +174,59 @@ function joinHyphen(prev, next) {
   return prev + next;
 }
 
+// Read one page's text lines and picture boxes (plain data, safe to store as JSON).
+export async function extractPage(doc, p, OPS, fontNames = {}) {
+  const page = await doc.getPage(p);
+  const view = page.view; // [x0,y0,x1,y1]
+  const height = view[3] - view[1];
+  const width = view[2] - view[0];
+  const opList = await page.getOperatorList();
+  const tc = await page.getTextContent();
+  const items = [];
+  for (const it of tc.items) {
+    if (!it.str) continue;
+    let fname = fontNames[it.fontName];
+    if (fname === undefined) {
+      try {
+        fname = cleanFont(page.commonObjs.get(it.fontName).name);
+      } catch (e) {
+        fname = '';
+      }
+      fontNames[it.fontName] = fname;
+    }
+    const size = Math.hypot(it.transform[0], it.transform[1]);
+    const x = it.transform[4];
+    const y = it.transform[5];
+    items.push({ str: it.str, font: fname, size, x, y, w: it.width, kind: classify(fname, size, it.str) });
+  }
+  const header = items.filter((i) => i.y > HEADER_Y && i.size < 10);
+  const bodyItems = items.filter((i) => i.y <= HEADER_Y && i.y > FOOTER_Y || i.size >= 10);
+  const runningHead = header
+    .filter((i) => !/^\s*\d+\s*$/.test(i.str) && !/The Economist/.test(i.str) && i.str.trim())
+    .map((i) => i.str.trim())
+    .join(' ')
+    .trim();
+  const pageNum = (header.find((i) => /^\s*\d+\s*$/.test(i.str)) || {}).str;
+  const cols = detectCols(bodyItems);
+  const lines = buildLines(bodyItems, cols);
+  const images = imageBoxes(opList, OPS, height).map((b) => ({ ...b, page: p }));
+  for (const c of chartBoxes(lines, height)) images.push({ ...c, page: p });
+  page.cleanup();
+  return { p, width, height, lines, images, cols, runningHead, pageNum: pageNum ? +pageNum : null };
+}
+
 export async function parseIssue(doc, OPS, { onProgress } = {}) {
   const fontNames = {};
   const pages = [];
   for (let p = 1; p <= doc.numPages; p++) {
-    const page = await doc.getPage(p);
-    const view = page.view; // [x0,y0,x1,y1]
-    const height = view[3] - view[1];
-    const width = view[2] - view[0];
-    const opList = await page.getOperatorList();
-    const tc = await page.getTextContent();
-    const items = [];
-    for (const it of tc.items) {
-      if (!it.str) continue;
-      let fname = fontNames[it.fontName];
-      if (fname === undefined) {
-        try {
-          fname = cleanFont(page.commonObjs.get(it.fontName).name);
-        } catch (e) {
-          fname = '';
-        }
-        fontNames[it.fontName] = fname;
-      }
-      const size = Math.hypot(it.transform[0], it.transform[1]);
-      const x = it.transform[4];
-      const y = it.transform[5];
-      items.push({ str: it.str, font: fname, size, x, y, w: it.width, kind: classify(fname, size, it.str) });
-    }
-    const header = items.filter((i) => i.y > HEADER_Y && i.size < 10);
-    const bodyItems = items.filter((i) => i.y <= HEADER_Y && i.y > FOOTER_Y || i.size >= 10);
-    const runningHead = header
-      .filter((i) => !/^\s*\d+\s*$/.test(i.str) && !/The Economist/.test(i.str) && i.str.trim())
-      .map((i) => i.str.trim())
-      .join(' ')
-      .trim();
-    const pageNum = (header.find((i) => /^\s*\d+\s*$/.test(i.str)) || {}).str;
-    const cols = detectCols(bodyItems);
-    const lines = buildLines(bodyItems, cols);
-    const images = imageBoxes(opList, OPS, height).map((b) => ({ ...b, page: p }));
-    for (const c of chartBoxes(lines, height)) images.push({ ...c, page: p });
-    pages.push({ p, width, height, lines, images, cols, runningHead, pageNum: pageNum ? +pageNum : null });
-    page.cleanup();
+    pages.push(await extractPage(doc, p, OPS, fontNames));
     if (onProgress) onProgress(p / doc.numPages);
   }
+  return buildIssue(pages);
+}
+
+// Turn extracted pages into articles.
+export function buildIssue(pages) {
   return buildArticles(pages);
 }
 
