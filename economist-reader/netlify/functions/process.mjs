@@ -1,11 +1,12 @@
 import { getStore } from '@netlify/blobs';
-import { isIngest } from '../lib/auth.mjs';
+import { isIngest, isAuthed } from '../lib/auth.mjs';
 import { processPdf } from '../lib/process.mjs';
 
 // Background job: stitch the stored PDF slices together, read the articles,
 // cut out the pictures, and save everything ready to read.
 export default async (req) => {
-  if (!isIngest(req)) return;
+  if (!isIngest(req) && !isAuthed(req)) return;
+  console.log('process start');
   const { fileId } = await req.json().catch(() => ({}));
   const store = getStore('issues');
   let index = (await store.get('index', { type: 'json' })) || {};

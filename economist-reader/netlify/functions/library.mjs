@@ -27,11 +27,19 @@ export default async (req) => {
 
   const index = (await store.get('index', { type: 'json' })) || {};
   const all = Object.values(index);
+  if (req.method === 'POST') {
+    // the app asks to (re)start preparing an issue that seems stuck
+    const { fileId } = await req.json().catch(() => ({}));
+    if (!index[fileId]?.complete) return Response.json({ error: 'unknown' }, { status: 400 });
+    index[fileId].processing = Date.now();
+    await store.setJSON('index', index);
+    return Response.json({ ok: true });
+  }
   const ready = all
     .filter((i) => i.processed)
     .map((i) => ({ id: i.processed, date: i.processed, name: i.name, articles: i.articles }))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
-  const preparing = all.filter((i) => !i.processed && !i.error).map((i) => i.date);
+  const preparing = all.filter((i) => !i.processed && !i.error && i.complete).map((i) => ({ fileId: i.fileId, date: i.date, since: i.processing || 0 }));
   const problems = all.filter((i) => !i.processed && i.error).map((i) => ({ date: i.date, error: i.error }));
   return Response.json({ issues: ready, preparing, problems }, { headers: { 'Cache-Control': 'no-store' } });
 };

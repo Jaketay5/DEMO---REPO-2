@@ -119,6 +119,13 @@ function Shell() {
         await putIssue(await getRemoteIssue(r.id));
         await refresh();
       }
+      // restart preparing anything that has been waiting more than 6 minutes
+      const stuck = (preparing || []).filter((p) => !p.since || Date.now() - p.since > 6 * 60 * 1000);
+      for (const p of stuck) {
+        await fetch('/api/library', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileId: p.fileId }) });
+        const r = await fetch('/api/process', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fileId: p.fileId }) });
+        if (r.status !== 202 && r.status !== 200) throw new Error(`the server can't prepare issues yet (code ${r.status})`);
+      }
       setSync({ state: 'done', msg: remote.length ? '' : 'none', preparing: preparing || [], problems: problems || [] });
     } catch (e) {
       if (e.message === 'LOCKED') setAuth('locked');
