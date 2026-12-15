@@ -38,6 +38,38 @@ export default async (req) => {
     await store.setJSON('index', index);
     return Response.json({ ok: true });
   }
+  if (b.action === 'forget') {
+    // drop an issue entirely so the Drive script copies it again
+    const old = index[b.fileId];
+    if (old?.processed) {
+      const { blobs } = await store.list({ prefix: `img/${old.processed}/` });
+      for (const x of blobs) await store.delete(x.key);
+      await store.delete(`issue/${old.processed}`);
+    }
+    const { blobs } = await store.list({ prefix: `pdf/${b.fileId}/` });
+    for (const x of blobs) await store.delete(x.key);
+    await store.delete(`state/${b.fileId}`);
+    delete index[b.fileId];
+    await store.setJSON('index', index);
+    return Response.json({ ok: true });
+  }
+  if (b.action === 'flag') {
+    if (index[b.fileId]) index[b.fileId].forceVision = !!b.forceVision;
+    await store.setJSON('index', index);
+    return Response.json({ ok: true });
+  }
+  if (b.action === 'upload') {
+    // a slice sent directly (base64), for testing or manual top-ups
+    const ps = Number(b.partSize) || PART;
+    await store.set(`pdf/${b.fileId}/${Number(b.part)}`, Buffer.from(b.data, 'base64'));
+    const have = await slicesStored(store, b.fileId);
+    const nparts = Math.ceil(size / ps);
+    const date = (String(b.name).match(/\d{4}-\d{2}-\d{2}/) || [''])[0];
+    const fresh = (await store.get('index', { type: 'json' })) || {};
+    fresh[b.fileId] = { ...(fresh[b.fileId] || {}), fileId: b.fileId, name: b.name, date, size, parts: nparts, complete: have >= nparts };
+    await store.setJSON('index', fresh);
+    return Response.json({ ok: true, complete: have >= nparts });
+  }
   if (b.action === 'process') return Response.json(await prepareStep(b.fileId, 20000));
 
   if (b.action === 'drop') {

@@ -107,3 +107,37 @@ export async function processPdf(data, { name, saveImage }) {
   await renderJobs(data, jobs, 0, saveImage, Infinity);
   return issue;
 }
+
+// Render one page to a canvas (white background). Used for picture-only pages.
+export async function openDoc(data) {
+  return openPdf(data);
+}
+export async function renderPage(doc, pno, width) {
+  const page = await doc.getPage(pno);
+  const base = page.getViewport({ scale: 1 });
+  const vp = page.getViewport({ scale: width / base.width });
+  const canvas = createCanvas(Math.floor(vp.width), Math.floor(vp.height));
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport: vp, canvas }).promise;
+  page.cleanup();
+  return canvas;
+}
+export async function cropBox(canvas, box, maxW = 1100) {
+  const [l, t, r, b] = box.map((v) => Math.max(0, Math.min(1000, v)));
+  const sx = (l / 1000) * canvas.width;
+  const sy = (t / 1000) * canvas.height;
+  const sw = ((r - l) / 1000) * canvas.width;
+  const sh = ((b - t) / 1000) * canvas.height;
+  if (sw < 30 || sh < 30) return null;
+  const k = Math.min(1, maxW / sw);
+  const out = createCanvas(Math.round(sw * k), Math.round(sh * k));
+  out.getContext('2d').drawImage(canvas, sx, sy, sw, sh, 0, 0, out.width, out.height);
+  return { jpeg: await out.encode('jpeg', 82), ratio: sh / sw };
+}
+export async function scaleTo(canvas, w, q = 80) {
+  const out = createCanvas(w, Math.round((canvas.height / canvas.width) * w));
+  out.getContext('2d').drawImage(canvas, 0, 0, out.width, out.height);
+  return out.encode('jpeg', q);
+}

@@ -1,5 +1,6 @@
 import { issuesStore, slicesStored } from './store.mjs';
-import { extractPages, assemble, renderJobs } from './process.mjs';
+import { extractPages, assemble, renderJobs, openDoc, renderPage, cropBox, scaleTo, issueDateFromName } from './process.mjs';
+import { readPageImage, assembleFromPages } from './vision.mjs';
 
 async function loadPdf(store, item) {
   const parts = [];
@@ -49,11 +50,71 @@ export async function prepareStep(fileId, budgetMs = 40000) {
       st.total = r.total;
       if (st.nextPage > r.total) {
         const { issue, jobs } = assemble(st.pages, item.name);
+        if (issue.articles.length < 5 || item.forceVision) {
+          // pages are pictures of print: read them with AI instead
+          st = { phase: 'vision', id: issue.id, total: r.total, results: {} };
+          await store.setJSON(`state/${fileId}`, st);
+          await save({ mode: 'vision' });
+        } else {
         await store.setJSON(`issue/${issue.id}`, issue);
         st = { phase: 'pictures', id: issue.id, jobs, next: 0 };
         await save({ processed: issue.id, articles: issue.articles.length, error: null });
+        }
       }
       await store.setJSON(`state/${fileId}`, st);
+    }
+
+    if (st.phase === 'vision') {
+      const id = st.id;
+      const { task, doc } = await openDoc(data.slice());
+      const todo = [];
+      for (let p = 1; p <= st.total && todo.length < 4; p++) if (!st.results[p]) todo.push(p);
+      const canvases = {};
+      for (const p of todo) canvases[p] = await renderPage(doc, p, 1300);
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), Math.max(5000, deadline - Date.now() - 2500));
+      await Promise.all(
+        todo.map(async (p) => {
+          const canvas = canvases[p];
+          if (p === 1) {
+            await store.set(`img/${id}/cover`, await scaleTo(canvas, 700));
+            st.results[p] = { p, kind: 'cover', blocks: [] };
+            return;
+          }
+          try {
+            const res = await readPageImage(await scaleTo(canvas, 1300, 78), { signal: ctrl.signal });
+            let n = 0;
+            for (const b of res.blocks || []) {
+              if (b.type !== 'picture' || !Array.isArray(b.box) || b.box.length !== 4) continue;
+              const c = await cropBox(canvas, b.box);
+              if (!c) continue;
+              b.key = `${id}/p${p}-${n++}`;
+              b.ratio = c.ratio;
+              await store.set(`img/${b.key}`, c.jpeg);
+            }
+            st.results[p] = { p, ...res };
+          } catch (e) {
+            console.log(`page ${p} not read yet: ${e.message}`);
+          }
+        })
+      );
+      clearTimeout(timer);
+      await task.destroy().catch(() => {});
+      const doneCount = Object.keys(st.results).length;
+      if (doneCount >= st.total) {
+        const pages = [...Array(st.total).keys()].map((i) => st.results[i + 1]);
+        const issue = { id, date: id, name: item.name, cover: [], remote: true, importedAt: Date.now(), articles: assembleFromPages(pages, id) };
+        await store.setJSON(`issue/${id}`, issue);
+        st = { phase: 'pictures', id, jobs: [], next: 0 };
+        await save({ processed: id, articles: issue.articles.length, error: null });
+      } else {
+        await save({ progress: 0.05 + 0.95 * (doneCount / st.total) });
+      }
+      await store.setJSON(`state/${fileId}`, st);
+      if (st.phase === 'vision') {
+        console.log(`[${item.name}] read ${doneCount}/${st.total} pages`);
+        return { done: false, id: null, progress: 0.05 + 0.95 * (doneCount / st.total) };
+      }
     }
 
     if (st.phase === 'pictures' && (justStarted || Date.now() < deadline - 4000)) {

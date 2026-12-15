@@ -5,10 +5,20 @@ import { ArticleCard } from './Home.jsx';
 import { IconTrash } from '../icons.jsx';
 
 export default function Saved({ onOpen }) {
-  const { issues, bookmarks, highlights, removeHighlight } = useStore();
+  const { issues, bookmarks, highlights, removeHighlight, read } = useStore();
   const [tab, setTab] = useState('highlights');
   const saved = Object.keys(bookmarks)
     .sort((a, b) => bookmarks[b] - bookmarks[a])
+    .map((k) => {
+      const [iid, aid] = k.split('/');
+      const issue = (issues || []).find((i) => i.id === iid);
+      const a = issue && issue.articles.find((x) => x.id === aid);
+      return issue && a ? { issue, a } : null;
+    })
+    .filter(Boolean);
+
+  const finished = Object.keys(read)
+    .sort((a, b) => read[b] - read[a])
     .map((k) => {
       const [iid, aid] = k.split('/');
       const issue = (issues || []).find((i) => i.id === iid);
@@ -34,6 +44,9 @@ export default function Saved({ onOpen }) {
           <button className={`chip ${tab === 'articles' ? 'on' : ''}`} onClick={() => setTab('articles')}>
             Articles ({saved.length})
           </button>
+          <button className={`chip ${tab === 'read' ? 'on' : ''}`} onClick={() => setTab('read')}>
+            Read ({finished.length})
+          </button>
         </div>
       </header>
       {tab === 'highlights' && (
@@ -56,6 +69,14 @@ export default function Saved({ onOpen }) {
                 <IconTrash size={16} />
               </button>
             </div>
+          ))}
+        </div>
+      )}
+      {tab === 'read' && (
+        <div className="list">
+          {!finished.length && <div className="empty small">Articles you finish or tick off land here.</div>}
+          {finished.map(({ issue, a }) => (
+            <ArticleCard key={issue.id + a.id} issue={issue} a={a} onOpen={onOpen} />
           ))}
         </div>
       )}

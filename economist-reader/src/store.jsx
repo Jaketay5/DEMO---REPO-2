@@ -13,6 +13,13 @@ export function StoreProvider({ children }) {
   const refresh = useCallback(async () => {
     setIssues(await listIssues());
     setRead(await kvGet('read', {}));
+    // the site keeps the master copy of what's been read
+    const r = await fetch('/api/state').catch(() => null);
+    if (r && r.ok) {
+      const { read: remote } = await r.json();
+      await kvSet('read', remote);
+      setRead(remote);
+    }
     setBookmarks(await kvGet('bookmarks', {}));
     setHighlights(await listHighlights());
   }, []);
@@ -29,6 +36,11 @@ export function StoreProvider({ children }) {
     else delete next[key];
     await kvSet('read', next);
     setRead(next);
+    fetch('/api/state', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key, on }),
+    }).catch(() => {});
   }, []);
 
   const toggleBookmark = useCallback(async (key) => {

@@ -9,7 +9,7 @@ function Thumb({ img, className }) {
   return <div className={className} style={url ? { backgroundImage: `url(${url})` } : undefined} role="img" aria-label={img.caption || 'Article picture'} />;
 }
 
-export function ArticleCard({ issue, a, onOpen, big }) {
+export function ArticleCard({ issue, a, onOpen, big, onRead }) {
   const { read, toggleRead } = useStore();
   const key = articleKey(issue.id, a.id);
   const isRead = !!read[key];
@@ -28,11 +28,12 @@ export function ArticleCard({ issue, a, onOpen, big }) {
             className={`check ${isRead ? 'on' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
-              toggleRead(key);
+              if (!isRead && onRead) onRead(key, a.title);
+              else toggleRead(key);
             }}
             aria-label={isRead ? 'Mark as unread' : 'Mark as read'}
           >
-            <IconCheck size={15} /> {isRead ? 'Read' : 'Mark read'}
+            <IconCheck size={15} /> {isRead ? 'Read · undo' : 'Done'}
           </button>
         </div>
       </div>
@@ -44,7 +45,14 @@ export function ArticleCard({ issue, a, onOpen, big }) {
 export default function Home({ issueId, setIssueId, onOpen, syncBanner }) {
   const { issues, read } = useStore();
   const [section, setSection] = useState('All');
-  const [hideRead, setHideRead] = useState(false);
+  const [moved, setMoved] = useState(null); // last article checked off, for Undo
+  const { toggleRead } = useStore();
+  const markRead = (key, title) => {
+    toggleRead(key, true);
+    setMoved({ key, title });
+    clearTimeout(window.__movedT);
+    window.__movedT = setTimeout(() => setMoved(null), 4000);
+  };
   const issue = (issues || []).find((i) => i.id === issueId) || (issues || [])[0];
 
   const sections = useMemo(() => {
@@ -68,7 +76,7 @@ export default function Home({ issueId, setIssueId, onOpen, syncBanner }) {
 
   const doneCount = issue.articles.filter((a) => read[articleKey(issue.id, a.id)]).length;
   let list = issue.articles.filter((a) => section === 'All' || a.section === section);
-  if (hideRead) list = list.filter((a) => !read[articleKey(issue.id, a.id)]);
+  list = list.filter((a) => !read[articleKey(issue.id, a.id)]); // read ones live in Saved > Read
   const worldIdx = list.findIndex((a) => /world this week/i.test(a.title));
   const world = worldIdx >= 0 ? list[worldIdx] : null;
   const rest = list.filter((a) => a !== world);
@@ -103,9 +111,6 @@ export default function Home({ issueId, setIssueId, onOpen, syncBanner }) {
             {s}
           </button>
         ))}
-        <button className={`chip small ghost ${hideRead ? 'on' : ''}`} onClick={() => setHideRead(!hideRead)}>
-          {hideRead ? 'Showing unread' : 'Hide read'}
-        </button>
       </div>
 
       {world && (
@@ -115,13 +120,26 @@ export default function Home({ issueId, setIssueId, onOpen, syncBanner }) {
           <span className="world-s">Every big story, one page</span>
         </button>
       )}
-      {hero && <ArticleCard issue={issue} a={hero} onOpen={onOpen} big />}
+      {hero && <ArticleCard issue={issue} a={hero} onOpen={onOpen} onRead={markRead} big />}
       <div className="list">
         {others.map((a) => (
-          <ArticleCard key={a.id} issue={issue} a={a} onOpen={onOpen} />
+          <ArticleCard key={a.id} issue={issue} a={a} onOpen={onOpen} onRead={markRead} />
         ))}
-        {!others.length && !hero && <div className="empty small">Nothing left here. Nice.</div>}
+        {!others.length && !hero && <div className="empty small">All read. Finished articles are in Saved, under Read.</div>}
       </div>
+      {moved && (
+        <div className="undo" role="status">
+          <span>Moved to Read</span>
+          <button
+            onClick={() => {
+              toggleRead(moved.key, false);
+              setMoved(null);
+            }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
     </div>
   );
 }
