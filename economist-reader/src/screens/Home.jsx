@@ -61,7 +61,7 @@ export default function Home({ issueId, setIssueId, onOpen, syncBanner }) {
         {syncBanner}
         <div className="empty">
           <h2>No issues yet</h2>
-          <p>Connect Google Drive or import a PDF from the Library tab.</p>
+          <p>New issues from your Drive folder will show up here by themselves.</p>
         </div>
       </div>
     );

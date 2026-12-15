@@ -1,3 +1,4 @@
+import { isAuthed } from '../lib/auth.mjs';
 import Anthropic from '@anthropic-ai/sdk';
 
 // AI help for the reader: a brief (topline, facts, background, questions) and
@@ -47,8 +48,7 @@ ${article.text.slice(0, 60000)}`;
 
 export default async (req) => {
   if (req.method !== 'POST') return Response.json({ error: 'POST only' }, { status: 405 });
-  const need = process.env.APP_PASSCODE;
-  if (need && req.headers.get('x-passcode') !== need) return Response.json({ error: 'Wrong passcode. Set it in Settings.' }, { status: 401 });
+  if (!isAuthed(req)) return Response.json({ error: 'Locked. Enter the passcode again.' }, { status: 401 });
   if (!process.env.ANTHROPIC_BASE_URL && !process.env.ANTHROPIC_API_KEY)
     return Response.json({ error: 'AI is not switched on for this site yet.' }, { status: 503 });
 

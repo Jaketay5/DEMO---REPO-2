@@ -6,9 +6,53 @@ import Library from './screens/Library.jsx';
 import Saved from './screens/Saved.jsx';
 import Search from './screens/Search.jsx';
 import { importPdf } from './lib/importer.js';
-import { listFolder, download } from './lib/drive.js';
-import { kvGet } from './lib/db.js';
+import { checkSession, listRemote, downloadRemote, unlock } from './lib/remote.js';
+import { kvSet } from './lib/db.js';
 import { fmtDate } from './lib/util.js';
+
+const KEEP = 5; // newest issue + the 4 before it
+
+function Lock({ onOpen }) {
+  const [code, setCode] = useState('');
+  const [err, setErr] = useState('');
+  const [wait, setWait] = useState(false);
+  const go = async (e) => {
+    e.preventDefault();
+    setWait(true);
+    setErr('');
+    try {
+      const d = await unlock(code);
+      if (d.profile) await kvSet('serverProfile', d.profile);
+      onOpen();
+    } catch (x) {
+      setErr(x.message);
+      setCode('');
+    }
+    setWait(false);
+  };
+  return (
+    <form className="lock" onSubmit={go}>
+      <div className="lock-logo">W</div>
+      <h1>Weekly</h1>
+      <p>Enter your passcode. This phone stays unlocked for a week.</p>
+      <input
+        className="lock-input"
+        type="password"
+        inputMode="numeric"
+        autoComplete="current-password"
+        maxLength={12}
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+        autoFocus
+        aria-label="Passcode"
+      />
+      <button className="btn" disabled={!code || wait}>
+        {wait ? 'Checking…' : 'Open'}
+      </button>
+      {err && <p className="err">{err}</p>}
+    </form>
+  );
+}
 import { IconHome, IconLibrary, IconSaved, IconSearch } from './icons.jsx';
 
 function Shell() {
@@ -17,11 +61,14 @@ function Shell() {
   const [issueId, setIssueId] = useState(null);
   const [open, setOpen] = useState(null); // {issueId, articleId}
   const [busy, setBusy] = useState(null); // {name, stage, pct}
-  const [drive, setDrive] = useState({ files: null, loading: false, error: '', showAll: false });
-  const [driveKnown, setDriveKnown] = useState(false);
+  const [auth, setAuth] = useState('checking'); // checking | locked | open
+  const [sync, setSync] = useState({ state: 'idle', msg: '' }); // idle | checking | getting | done | error
 
   useEffect(() => {
-    kvGet('driveConnected', false).then(setDriveKnown);
+    checkSession().then(async (r) => {
+      if (r.profile) await kvSet('serverProfile', r.profile);
+      setAuth(r.ok ? 'open' : 'locked');
+    });
   }, []);
 
   // phone back gesture closes the article
@@ -36,59 +83,71 @@ function Shell() {
   }, []);
   const closeArticle = () => history.back();
 
-  const run = async (name, getData, driveId) => {
-    setBusy({ name, stage: 'Starting', pct: 0 });
+  const run = async (name, getData, driveId, auto = false) => {
+    setBusy({ name, stage: 'Starting', pct: 0, auto });
     try {
-      const data = await getData((p) => setBusy({ name, stage: 'Downloading', pct: p * 0.3 }));
+      const data = await getData((p) => setBusy({ name, stage: 'Downloading', pct: p * 0.4, auto }));
       const issue = await importPdf(data, {
         name,
         driveId,
-        onProgress: ({ stage, pct }) => setBusy({ name, stage, pct: 0.3 + pct * 0.7 }),
+        onProgress: ({ stage, pct }) => setBusy({ name, stage, pct: 0.4 + pct * 0.6, auto }),
       });
       await refresh();
-      setIssueId(issue.id);
-      setTab('home');
+      if (!auto) {
+        setIssueId(issue.id);
+        setTab('home');
+      }
+      return issue;
     } catch (e) {
-      alert(`Import failed: ${e.message}`);
-    }
-    setBusy(null);
-  };
-
-  const connect = async () => {
-    setDrive((d) => ({ ...d, loading: true, error: '' }));
-    try {
-      const files = await listFolder();
-      setDrive((d) => ({ ...d, files, loading: false }));
-      setDriveKnown(true);
-    } catch (e) {
-      const msg = e.message === 'NO_CLIENT_ID' ? 'Add your Google client ID in Settings first (see the setup note).' : e.message;
-      setDrive((d) => ({ ...d, loading: false, error: msg }));
+      if (!auto) alert(`Import failed: ${e.message}`);
+      else throw e;
+    } finally {
+      setBusy(null);
     }
   };
-  const importOne = (f) => run(f.name, (onP) => download(f, onP), f.id);
   const importFile = (file) => run(file.name, async () => new Uint8Array(await file.arrayBuffer()));
 
-  const have = new Set((issues || []).map((i) => i.id));
-  const newest = drive.files && drive.files.find((f) => !have.has((f.name.match(/\d{4}-\d{2}-\d{2}/) || [''])[0]));
-  const syncBanner = driveKnown ? (
-    <div className="sync">
-      {!drive.files && (
-        <button className="sync-btn" onClick={connect} disabled={drive.loading}>
-          {drive.loading ? 'Checking Drive…' : 'Check Drive for new issues'}
+  // Pull any new issues the site holds (it collects them from Drive every day).
+  const syncNow = useCallback(async () => {
+    setSync({ state: 'checking', msg: '' });
+    try {
+      const remote = (await listRemote()).slice(0, KEEP);
+      const have = new Set((await import('./lib/db.js').then((m) => m.listIssues())).map((i) => i.id));
+      const todo = remote.filter((r) => r.date && !have.has(r.date)).reverse(); // oldest first, newest lands last
+      for (const r of todo) {
+        setSync({ state: 'getting', msg: fmtDate(r.date) });
+        await run(r.name, (onP) => downloadRemote(r, onP), r.fileId, true);
+      }
+      setSync({ state: 'done', msg: remote.length ? '' : 'none' });
+    } catch (e) {
+      if (e.message === 'LOCKED') setAuth('locked');
+      setSync({ state: 'error', msg: e.message });
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (auth === 'open') syncNow();
+  }, [auth, syncNow]);
+
+  const syncBanner =
+    sync.state === 'error' ? (
+      <div className="sync">
+        <div className="err">Couldn't get new issues: {sync.msg}</div>
+        <button className="sync-btn" onClick={syncNow}>
+          Try again
         </button>
-      )}
-      {drive.files && newest && (
-        <button className="sync-btn new" onClick={() => importOne(newest)} disabled={!!busy}>
-          New in Drive: {fmtDate((newest.name.match(/\d{4}-\d{2}-\d{2}/) || [''])[0] || '2000-01-01')} issue · Get it
-        </button>
-      )}
-      {drive.files && !newest && <div className="sync-ok">Up to date with Drive</div>}
-      {drive.error && <div className="err">{drive.error}</div>}
-    </div>
-  ) : null;
+      </div>
+    ) : sync.state === 'done' && sync.msg === 'none' && issues && !issues.length ? (
+      <div className="sync">
+        <div className="sync-ok">Waiting for the first issues from your Drive folder.</div>
+      </div>
+    ) : null;
 
   const current = open && (issues || []).find((i) => i.id === open.issueId);
   const art = current && current.articles.find((a) => a.id === open.articleId);
+
+  if (auth === 'checking') return <div className="app" />;
+  if (auth === 'locked') return <Lock onOpen={() => setAuth('open')} />;
 
   return (
     <div className="app">
@@ -102,7 +161,8 @@ function Shell() {
               setIssueId(id);
               setTab('home');
             }}
-            drive={{ ...drive, connect, importOne, toggleAll: () => setDrive((d) => ({ ...d, showAll: !d.showAll })) }}
+            sync={sync}
+            syncNow={syncNow}
             importFile={importFile}
             busy={busy}
           />
@@ -122,7 +182,17 @@ function Shell() {
         ))}
       </nav>
       {art && <Article issue={current} a={art} onBack={closeArticle} />}
-      {busy && (
+      {busy && busy.auto && (
+        <div className="toast-sync" role="status">
+          <div>
+            New issue arriving: {busy.stage.toLowerCase()} {Math.round(busy.pct * 100)}%
+          </div>
+          <div className="bar">
+            <div style={{ width: `${Math.round(busy.pct * 100)}%` }} />
+          </div>
+        </div>
+      )}
+      {busy && !busy.auto && (
         <div className="busy" role="status">
           <div className="busy-card">
             <div className="busy-title">Preparing {busy.name.replace(/\.pdf$/i, '')}</div>
