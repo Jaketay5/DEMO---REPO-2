@@ -1,6 +1,6 @@
 {
-  "name": "RepForge",
-  "short_name": "RepForge",
+  "name": "SKRR",
+  "short_name": "SKRR",
   "description": "Gamified 3-day split tracker with 3D form demos, rest timers and plateau alerts.",
   "start_url": "/",
   "display": "standalone",

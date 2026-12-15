@@ -51,7 +51,7 @@ export default function Today({ openWorkout, goto }) {
       <header className="top">
         <div>
           <div className="label">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</div>
-          <h1 className="h1" style={{ marginTop: 6 }}>RepForge</h1>
+          <h1 className="h1" style={{ marginTop: 6 }}>SKRR</h1>
         </div>
         <button className="lvl" onClick={() => goto('me')} aria-label={`Level ${lvl.level}`}>
           <Ring pct={lvl.pct} size={48} stroke={3}><span className="lvl-num">{lvl.level}</span></Ring>

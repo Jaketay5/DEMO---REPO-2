@@ -30,7 +30,7 @@ export default function Me() {
     const blob = new Blob([JSON.stringify(getState(), null, 1)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `repforge-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `skrr-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
   };
   const importData = (e) => {
@@ -39,7 +39,7 @@ export default function Me() {
     f.text().then((t) => {
       try {
         const obj = JSON.parse(t);
-        if (!obj.sessions || !obj.plan) throw new Error('Not a RepForge backup');
+        if (!obj.sessions || !obj.plan) throw new Error('Not a SKRR backup');
         if (confirm('Replace all current data with this backup? (Photos are not included in backups.)')) {
           replaceState(obj);
           toast('Backup restored', 'good');
