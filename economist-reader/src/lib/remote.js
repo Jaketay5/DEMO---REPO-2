@@ -20,27 +20,15 @@ export async function unlock(code) {
 
 export async function listRemote() {
   const r = await fetch('/api/library', { cache: 'no-store' });
-  if (r.status === 404) return [];
+  if (r.status === 404) return { issues: [], preparing: [] };
   if (!r.ok) throw new Error(r.status === 401 ? 'LOCKED' : `Library error ${r.status}`);
-  return (await r.json()).issues || [];
+  return r.json();
 }
 
-export async function downloadRemote(item, onProgress) {
-  const chunks = [];
-  let got = 0;
-  for (let i = 0; i < item.parts; i++) {
-    const r = await fetch(`/api/library?id=${encodeURIComponent(item.fileId)}&part=${i}`);
-    if (!r.ok) throw new Error(`Download failed (${r.status})`);
-    const b = new Uint8Array(await r.arrayBuffer());
-    chunks.push(b);
-    got += b.length;
-    onProgress && onProgress(got / item.size);
-  }
-  const out = new Uint8Array(got);
-  let o = 0;
-  for (const c of chunks) {
-    out.set(c, o);
-    o += c.length;
-  }
-  return out;
+export async function getRemoteIssue(id) {
+  const r = await fetch(`/api/library?issue=${id}`);
+  if (!r.ok) throw new Error(r.status === 401 ? 'LOCKED' : `Issue error ${r.status}`);
+  return r.json();
 }
+
+export const remoteImageUrl = (key) => `/api/img?k=${encodeURIComponent(key)}`;

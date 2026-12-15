@@ -6,8 +6,8 @@ import Library from './screens/Library.jsx';
 import Saved from './screens/Saved.jsx';
 import Search from './screens/Search.jsx';
 import { importPdf } from './lib/importer.js';
-import { checkSession, listRemote, downloadRemote, unlock } from './lib/remote.js';
-import { kvSet } from './lib/db.js';
+import { checkSession, listRemote, getRemoteIssue, unlock } from './lib/remote.js';
+import { kvSet, listIssues, putIssue } from './lib/db.js';
 import { fmtDate } from './lib/util.js';
 
 const KEEP = 5; // newest issue + the 4 before it
@@ -107,18 +107,19 @@ function Shell() {
   };
   const importFile = (file) => run(file.name, async () => new Uint8Array(await file.arrayBuffer()));
 
-  // Pull any new issues the site holds (it collects them from Drive every day).
+  // The site prepares every issue; the app just fetches what it doesn't have yet.
   const syncNow = useCallback(async () => {
     setSync({ state: 'checking', msg: '' });
     try {
-      const remote = (await listRemote()).slice(0, KEEP);
-      const have = new Set((await import('./lib/db.js').then((m) => m.listIssues())).map((i) => i.id));
-      const todo = remote.filter((r) => r.date && !have.has(r.date)).reverse(); // oldest first, newest lands last
-      for (const r of todo) {
+      const { issues: remote, preparing } = await listRemote();
+      const have = new Set((await listIssues()).map((i) => i.id));
+      for (const r of remote.slice(0, KEEP)) {
+        if (have.has(r.id)) continue;
         setSync({ state: 'getting', msg: fmtDate(r.date) });
-        await run(r.name, (onP) => downloadRemote(r, onP), r.fileId, true);
+        await putIssue(await getRemoteIssue(r.id));
+        await refresh();
       }
-      setSync({ state: 'done', msg: remote.length ? '' : 'none' });
+      setSync({ state: 'done', msg: remote.length ? '' : 'none', preparing: preparing || [] });
     } catch (e) {
       if (e.message === 'LOCKED') setAuth('locked');
       setSync({ state: 'error', msg: e.message });
@@ -136,6 +137,14 @@ function Shell() {
         <button className="sync-btn" onClick={syncNow}>
           Try again
         </button>
+      </div>
+    ) : sync.state === 'getting' ? (
+      <div className="sync">
+        <div className="sync-ok">Getting the {sync.msg} issue…</div>
+      </div>
+    ) : sync.state === 'done' && sync.preparing && sync.preparing.length ? (
+      <div className="sync">
+        <div className="sync-ok">Preparing {sync.preparing.length === 1 ? 'a new issue' : `${sync.preparing.length} new issues`}. Pull down to refresh in a few minutes.</div>
       </div>
     ) : sync.state === 'done' && sync.msg === 'none' && issues && !issues.length ? (
       <div className="sync">

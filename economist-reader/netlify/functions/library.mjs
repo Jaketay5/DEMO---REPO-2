@@ -1,24 +1,38 @@
 import { getStore } from '@netlify/blobs';
 import { isAuthed, denied } from '../lib/auth.mjs';
 
-// GET /api/library -> finished issues. GET /api/library?id=..&part=n -> one PDF slice.
+// GET /api/library            -> issues ready to read
+// GET /api/library?issue=DATE -> one issue (articles, ready to show)
+// GET /api/img?k=KEY          -> one picture
 export default async (req) => {
   if (!isAuthed(req)) return denied();
   const store = getStore('issues');
   const u = new URL(req.url);
-  const id = u.searchParams.get('id');
-  if (!id) {
-    const index = (await store.get('index', { type: 'json' })) || {};
-    const list = Object.values(index)
-      .filter((i) => i.complete)
-      .map(({ fileId, name, date, size, parts }) => ({ fileId, name, date, size, parts }))
-      .sort((a, b) => (a.date < b.date ? 1 : -1));
-    return Response.json({ issues: list }, { headers: { 'Cache-Control': 'no-store' } });
+
+  if (u.pathname === '/api/img') {
+    const k = u.searchParams.get('k') || '';
+    if (!/^[\w\-/]+$/.test(k)) return new Response('bad', { status: 400 });
+    const buf = await store.get(`img/${k}`, { type: 'arrayBuffer' });
+    if (!buf) return new Response('missing', { status: 404 });
+    return new Response(buf, { headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'private, max-age=31536000, immutable' } });
   }
-  if (!/^[\w-]+$/.test(id)) return Response.json({ error: 'bad' }, { status: 400 });
-  const buf = await store.get(`pdf/${id}/${Number(u.searchParams.get('part')) || 0}`, { type: 'arrayBuffer' });
-  if (!buf) return Response.json({ error: 'missing' }, { status: 404 });
-  return new Response(buf, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, max-age=604800' } });
+
+  const id = u.searchParams.get('issue');
+  if (id) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(id)) return Response.json({ error: 'bad' }, { status: 400 });
+    const issue = await store.get(`issue/${id}`, { type: 'json' });
+    if (!issue) return Response.json({ error: 'missing' }, { status: 404 });
+    return Response.json(issue, { headers: { 'Cache-Control': 'private, max-age=3600' } });
+  }
+
+  const index = (await store.get('index', { type: 'json' })) || {};
+  const all = Object.values(index);
+  const ready = all
+    .filter((i) => i.processed)
+    .map((i) => ({ id: i.processed, date: i.processed, name: i.name, articles: i.articles }))
+    .sort((a, b) => (a.date < b.date ? 1 : -1));
+  const preparing = all.filter((i) => !i.processed).map((i) => i.date);
+  return Response.json({ issues: ready, preparing }, { headers: { 'Cache-Control': 'no-store' } });
 };
 
-export const config = { path: '/api/library' };
+export const config = { path: ['/api/library', '/api/img'] };

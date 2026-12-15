@@ -30,8 +30,9 @@ export function useImage(key) {
       return;
     }
     getImage(key).then((b) => {
-      if (!b || !live) return;
-      const u = URL.createObjectURL(b);
+      if (!live) return;
+      // pictures of issues prepared on the site are served by the site itself
+      const u = b ? URL.createObjectURL(b) : `/api/img?k=${encodeURIComponent(key)}`;
       urlCache.set(key, u);
       setUrl(u);
     });
