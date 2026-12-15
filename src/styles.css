@@ -261,8 +261,12 @@ button.tag { min-height: 32px; }
 .coach.overload, .coach.add_weight { border-left-color: var(--c-accent); }
 .coach b { font-weight: 600; }
 .compare-row { display: grid; grid-template-columns: 1fr 1fr; border: var(--line); border-radius: var(--r-1); }
-.compare-row > div { padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-1); }
-.compare-row > div + div { border-left: var(--line); }
+.compare-row > div, .compare-row > .cmp { padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-1); align-items: flex-start; text-align: left; background: none; border: 0; color: inherit; font: inherit; min-height: var(--touch); }
+.compare-row > * + * { border-left: var(--line) !important; }
+.compare-row > .cmp:not(:disabled):active { background: var(--c-surface-2, #202020); }
+.cmp-use { font-size: 11px; letter-spacing: var(--track-label); text-transform: uppercase; color: var(--c-text-3); }
+.nudge .btn { white-space: nowrap; flex: none; }
+.nudge { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding: var(--s-2) var(--s-3); border-left: 2px solid var(--c-accent); background: var(--c-surface); font-size: 14px; color: var(--c-text-2); }
 .compare-row .metric { font-size: 26px; }
 .compare-row .beat .metric { color: var(--c-accent); }
 .set-table { display: flex; flex-direction: column; }

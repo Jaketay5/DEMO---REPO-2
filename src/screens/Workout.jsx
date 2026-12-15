@@ -5,7 +5,7 @@ import { fmtClock } from '../lib/date.js';
 import { suggest, sessionTotals } from '../lib/stats.js';
 import { totalXP, levelInfo } from '../lib/gamify.js';
 import {
-  completeSet, uncompleteSet, updateSet, setCursor, adjustRest, skipRest, startRest, addSet, removeSet,
+  completeSet, uncompleteSet, updateSet, fillSets, setCursor, adjustRest, skipRest, startRest, addSet, removeSet,
   finishWorkout, discardWorkout, restartWorkout, addExercise, restFor, endWarmup, startCooldown, endCooldown, restartWarmup,
 } from '../lib/workout.js';
 import TimedPhase from '../components/TimedPhase.jsx';
@@ -243,25 +243,33 @@ export default function Workout({ onMinimize, onDone }) {
           )}
 
           <div className="compare-row">
-            <div>
+            <button className="cmp" disabled={!ghost} onClick={() => { fillSets(e, s, (j) => ({ w: sg.ghost[j].w, r: sg.ghost[j].r })); toast('Back to last time. Beat it when it feels good.'); }}>
               <span className="label">Last time</span>
               <span className="metric">{ghost ? `${ghost.w || 'BW'} x ${ghost.r}` : '--'}</span>
-            </div>
-            <div className="beat">
+              {ghost && <span className="cmp-use">Tap to use</span>}
+            </button>
+            <button className="cmp beat" disabled={!sg?.targets?.[s]} onClick={() => fillSets(e, s, (j) => ({ w: sg.targets[j].w, r: sg.targets[j].r }))}>
               <span className="label">Beat it</span>
               <span className="metric">{sg?.targets?.[s] ? `${sg.targets[s].w || 'BW'} x ${sg.targets[s].r}` : '--'}</span>
-            </div>
+              {sg?.targets?.[s] && <span className="cmp-use">Tap to use</span>}
+            </button>
           </div>
+          {ghost && Number(set.w) <= Number(ghost.w) && Number(set.r) <= Number(ghost.r) && set.r !== '' && (
+            <div className="nudge">
+              <span>Matching last time. Got one more in you?</span>
+              <button className="btn sm" onClick={() => updateSet(e, s, { r: Number(set.r) + 1, edited: true })}>+1 rep</button>
+            </div>
+          )}
 
           <div className="numfields">
             {ex.equipment !== 'bodyweight' && (
               <Stepper label="Weight" unit="kg" step={2.5} value={set.w} onChange={(v) => {
                 const max = st.settings.machineMax;
                 if (ex.equipment === 'machine' && v > max) { toast(`Machine tops out at ${max} kg`, 'bad'); v = max; }
-                updateSet(e, s, { w: v });
+                updateSet(e, s, { w: v, edited: true });
               }} />
             )}
-            <Stepper label="Reps" step={1} value={set.r} onChange={(v) => updateSet(e, s, { r: v })} />
+            <Stepper label="Reps" step={1} value={set.r} onChange={(v) => updateSet(e, s, { r: v, edited: true })} />
           </div>
 
           <ClickSpark>

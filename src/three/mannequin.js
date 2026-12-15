@@ -26,6 +26,11 @@ export const ANIMS = {
     a: { lS: [-8, 72, 0], lE: -95, ...seatedLegs(-60) },
     b: { lS: [-88, 10, 0], lE: -6, ...seatedLegs(-60) },
   },
+  incline_smith: {
+    root: { pos: [0, 0.6, 0], rot: [-60, 0] }, props: [...seatAt(), backPad(), { rack: true }], gear: 'bar', cam: [2.3, 1.5, 1.6],
+    a: { lS: [-8, 74, 0], lE: -96, ...seatedLegs(-60) },
+    b: { lS: [-88, 12, 0], lE: -6, ...seatedLegs(-60) },
+  },
   bench_press: {
     root: { pos: [0, 0.56, 0], rot: [-90, 0] }, props: [...BENCH_FLAT, { rack: true }], gear: 'bar', cam: [2.4, 1.4, 1.2],
     a: { lS: [-6, 74, 0], lE: -96, lH: [0, 8], lK: 90 },

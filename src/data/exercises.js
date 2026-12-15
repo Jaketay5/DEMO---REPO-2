@@ -24,6 +24,7 @@ export const MUSCLES = {
 
 export const MOVEMENTS = {
   incline_press: 'Incline press',
+  incline_smith: 'Incline multi-press',
   bench_press: 'Flat press',
   incline_fly: 'Incline fly',
   lateral_raise: 'Lateral raise',
@@ -60,7 +61,7 @@ const LEG_RAISE = {
 };
 
 export const DEFAULT_EXERCISES = [
-  ex('incline_db_press', 'Incline Dumbbell Press', 'dumbbell', ['chest_upper'], ['front_delts', 'triceps'], 'incline_press', 6, 10, 120, {
+  ex('incline_db_press', 'Incline Bench Press', 'machine', ['chest_upper'], ['front_delts', 'triceps'], 'incline_smith', 6, 10, 120, {
     note: '30 degrees, 6-8 reps.',
     link: 'https://vt.tiktok.com/ZSmJMdFe2/',
     cues: [

@@ -78,9 +78,9 @@ export function completeSet(e, si, { w, r }) {
   const set = { w: Number(w) || 0, r: Number(r) || 0 };
   const prs = setPRs(b, set, hist.length > 0);
   const entries = a.entries.map((x, i) => (i !== e ? x : { ...x, sets: x.sets.map((y, j) => (j === si ? { ...y, ...set, done: true, ts: Date.now(), pr: prs } : y)) }));
-  // carry weight forward to later sets that still have no weight
+  // Carry this set's weight and reps into the later sets you haven't touched yet.
   const later = entries[e].sets;
-  for (let j = si + 1; j < later.length; j++) if (!later[j].done && (later[j].w === '' || later[j].w === undefined)) later[j] = { ...later[j], w: set.w };
+  for (let j = si + 1; j < later.length; j++) if (!later[j].done && !later[j].edited) later[j] = { ...later[j], w: set.w, r: set.r };
   const cur = nextCursor(entries, { e, s: si });
   let rest = cur ? restFor(st, en.exId) : 0;
   // Behind the countdown? Trim this rest (max 30 s, never under 45 s) to claw time back.
@@ -97,6 +97,17 @@ export function completeSet(e, si, { w, r }) {
     active: { ...a, entries, cur: cur ? { e: cur.e, s: cur.s } : a.cur, restUntil: cur && s.settings.autoRest ? Date.now() + rest * 1000 : null, restTotal: rest, allDone: !cur },
   }));
   return { prs, next: cur, cut, rest };
+}
+
+// Fill this set and the later unlogged sets of an exercise with given numbers (e.g. last time's).
+export function fillSets(e, from, pick) {
+  mapActive((a) => ({
+    ...a,
+    entries: a.entries.map((en, i) => (i !== e ? en : {
+      ...en,
+      sets: en.sets.map((x, j) => (j < from || x.done ? x : { ...x, ...pick(j), edited: false })),
+    })),
+  }));
 }
 
 export function uncompleteSet(e, si) {

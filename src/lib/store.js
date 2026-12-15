@@ -3,7 +3,7 @@ import { DEFAULT_EXERCISES, DEFAULT_PLAN } from '../data/exercises.js';
 import { BENCHMARK_SESSIONS } from '../data/benchmark.js';
 
 const KEY = 'repforge:v1';
-const VERSION = 4;
+const VERSION = 5;
 
 export const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 
@@ -64,6 +64,16 @@ function migrate(st, from) {
   if (from < 3 && st.settings.sessionGoalMin === 60) st = { ...st, settings: { ...st.settings, sessionGoalMin: 40 } };
   // v4: music first. Voice mixes over Spotify instead of pausing it.
   if (from < 4) st = { ...st, settings: { ...st.settings, soundMode: 'mix' } };
+  // v5: incline press is done on the multi-press (capped at the machine max), not dumbbells.
+  if (from < 5 && st.exercises?.incline_db_press) {
+    const x = st.exercises.incline_db_press;
+    st = { ...st, exercises: { ...st.exercises, incline_db_press: {
+      ...x, equipment: 'machine', anim: 'incline_smith', name: x.name === 'Incline Dumbbell Press' ? 'Incline Bench Press' : x.name,
+    } } };
+    const max = st.settings.machineMax || 77;
+    if (st.active) st = { ...st, active: { ...st.active, entries: st.active.entries.map((en) => en.exId !== 'incline_db_press' ? en
+      : { ...en, sets: en.sets.map((y) => (!y.done && Number(y.w) > max ? { ...y, w: max } : y)) }) } };
+  }
   if (from >= 2) return { ...st, version: VERSION };
   const exercises = { ...st.exercises };
   for (const d of DEFAULT_EXERCISES) {
