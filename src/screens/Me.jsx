@@ -127,6 +127,8 @@ export default function Me() {
         </div>
         <label className="setting"><span>Sounds</span>
           <input type="checkbox" checked={s.sound} onChange={(e) => setS('sound', e.target.checked)} /></label>
+        <label className="setting"><span>Intro animation when the app opens</span>
+          <input type="checkbox" checked={s.intro !== false} onChange={(e) => setS('intro', e.target.checked)} /></label>
         <label className="setting"><span>Notifications</span>
           <input type="checkbox" checked={s.notifications} onChange={toggleNotif} /></label>
         <div className="small muted">iPhone: notifications and full-screen mode need the app on your Home Screen (Share, then Add to Home Screen).</div>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore, setState, getState } from './lib/store.js';
 import { useNow } from './lib/hooks.js';
 import { fmtClock, weekKey, isoWeekNumber } from './lib/date.js';
-import { allStalls } from './lib/stats.js';
+import { allStalls, nextDay } from './lib/stats.js';
 import { achievements } from './lib/gamify.js';
 import { notify, beep, buzz } from './lib/feedback.js';
 import Today from './screens/Today.jsx';
@@ -11,6 +11,7 @@ import Plan from './screens/Plan.jsx';
 import Progress from './screens/Progress.jsx';
 import Me from './screens/Me.jsx';
 import PhotoCheckin from './components/PhotoCheckin.jsx';
+import Intro from './components/Intro.jsx';
 import { Toaster, Confetti, toast, confetti } from './components/ui.jsx';
 import { Zap, LayoutList, TrendingUp, User, ChevronUp } from 'lucide-react';
 
@@ -27,6 +28,8 @@ export default function App() {
   const [sub, setSub] = useState(null);
   const [wOpen, setWOpen] = useState(!!st.active);
   const [photoPrompt, setPhotoPrompt] = useState(false);
+  const [intro, setIntro] = useState(() => st.settings.intro !== false);
+  const introDay = st.active ? null : nextDay(st);
   const now = useNow(1000);
 
   // Weekly photo prompt: once per week, on the first open of the week
@@ -89,6 +92,13 @@ export default function App() {
 
   return (
     <div className="app">
+      {intro && (
+        <Intro
+          title={st.active ? 'Back at it' : 'Lock in'}
+          sub={st.active ? st.active.title.replace(' · ', ' / ') : introDay && `${introDay.code} / ${introDay.title}`}
+          onDone={() => setIntro(false)}
+        />
+      )}
       <main>
         {tab === 'today' && <Today openWorkout={() => setWOpen(true)} goto={goto} />}
         {tab === 'plan' && <Plan />}

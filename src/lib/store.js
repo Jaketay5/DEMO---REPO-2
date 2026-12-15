@@ -26,6 +26,7 @@ function defaults() {
       stretch: true,
       voice: true,
       soundMode: 'mix',
+      intro: true,
     },
     exercises: Object.fromEntries(DEFAULT_EXERCISES.map((e) => [e.id, { ...e }])),
     plan: DEFAULT_PLAN.map((d) => ({ ...d, items: d.items.map((i) => ({ ...i })) })),
