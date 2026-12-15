@@ -89,7 +89,7 @@ export async function prepareStep(fileId, budgetMs = 40000) {
 
     const done = st.phase === 'pictures' && st.next >= st.jobs.length;
     const progress = st.phase === 'read' ? 0.5 * ((st.nextPage - 1) / (st.total || 1)) : 0.5 + 0.5 * (st.next / (st.jobs.length || 1));
-    await save({ progress, imagesDone: done || redoing, lockUntil: 0, ...(done ? { finishedAt: Date.now(), redo: false, redoCopied: false } : {}) });
+    await save({ progress, imagesDone: done || redoing, lockUntil: 0, ...(done ? { finishedAt: Date.now(), redo: false, redoCopied: false, proofed: false } : {}) });
     if (done) {
       for (let i = 0; i < item.parts; i++) await store.delete(`pdf/${fileId}/${i}`);
       await store.delete(`state/${fileId}`);
@@ -113,6 +113,23 @@ export async function prepareNext(budgetMs) {
   for (const i of todo) {
     const r = await prepareStep(i.fileId, budgetMs);
     if (!r.error || r.error !== 'not fully copied yet') return { fileId: i.fileId, ...r };
+  }
+  // finished issues get one proofreading pass for scanning mistakes (phones pick up the fixed copy)
+  const fresh = (await store.get('index', { type: 'json' })) || {};
+  const proof = Object.values(fresh)
+    .filter((i) => i.imagesDone && i.processed && !i.proofed && !(i.redo && i.redoCopied) && !(i.proofUntil > Date.now()))
+    .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+  if (proof) {
+    fresh[proof.fileId].proofUntil = Date.now() + 15 * 60 * 1000;
+    await store.setJSON('index', fresh);
+    const base = process.env.URL || 'https://weekly-reader.netlify.app';
+    const { INGEST_KEY } = await import('./secrets.mjs');
+    const r = await fetch(`${base}/api/proofread-run`, {
+      method: 'POST',
+      headers: { 'x-ingest-key': INGEST_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ fileId: proof.fileId }),
+    }).catch((e) => ({ status: String(e) }));
+    return { proofreading: proof.fileId, status: r.status };
   }
   return { idle: true };
 }
@@ -176,7 +193,7 @@ export async function visionWork(fileId, deadline) {
     const pages = [...Array(st.total).keys()].map((i) => st.results[i + 1]);
     const issue = { id, date: id, name: item.name, cover: [], remote: true, importedAt: Date.now(), articles: assembleFromPages(pages, id) };
     await store.setJSON(`issue/${id}`, issue);
-    await save({ processed: id, articles: issue.articles.length, error: null, imagesDone: true, finishedAt: Date.now(), progress: 1, visionUntil: 0, redo: false, redoCopied: false });
+    await save({ processed: id, articles: issue.articles.length, error: null, imagesDone: true, finishedAt: Date.now(), progress: 1, visionUntil: 0, redo: false, redoCopied: false, proofed: false });
     for (let i = 0; i < item.parts; i++) await store.delete(`pdf/${fileId}/${i}`);
     await store.delete(`state/${fileId}`);
     return { done: true, articles: issue.articles.length };

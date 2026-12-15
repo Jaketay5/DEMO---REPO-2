@@ -59,6 +59,11 @@ export default async (req) => {
     await store.setJSON('index', index);
     return Response.json({ ok: true });
   }
+  if (b.action === 'reproof') {
+    if (index[b.fileId]) Object.assign(index[b.fileId], { proofed: false, proofUntil: 0 });
+    await store.setJSON('index', index);
+    return Response.json({ ok: true });
+  }
   if (b.action === 'flag') {
     if (index[b.fileId]) index[b.fileId].forceVision = !!b.forceVision;
     await store.setJSON('index', index);

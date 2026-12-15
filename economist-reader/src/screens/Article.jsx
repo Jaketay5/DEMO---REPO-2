@@ -191,17 +191,24 @@ export default function Article({ issue, a, onBack }) {
     return { hero, placed };
   }, [a]);
 
+  // only a new article goes back to the top; marking it read must not move the page
+  const readRef = useRef(read);
+  readRef.current = read;
   useEffect(() => {
     const el = scroller.current;
     el.scrollTop = 0;
+    let marked = false;
     const on = () => {
       const p = el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight);
       setProgress(p);
-      if (p > 0.97 && !read[key]) toggleRead(key, true);
+      if (p > 0.97 && !marked && !readRef.current[key]) {
+        marked = true;
+        toggleRead(key, true);
+      }
     };
     el.addEventListener('scroll', on, { passive: true });
     return () => el.removeEventListener('scroll', on);
-  }, [key, read]);
+  }, [key]);
 
   useEffect(() => {
     const onSel = () => {

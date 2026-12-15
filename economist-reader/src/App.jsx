@@ -7,10 +7,35 @@ import Saved from './screens/Saved.jsx';
 import Search from './screens/Search.jsx';
 import { importPdf } from './lib/importer.js';
 import { checkSession, listRemote, getRemoteIssue, unlock } from './lib/remote.js';
-import { deleteIssue, kvSet, listIssues, putIssue } from './lib/db.js';
+import { deleteIssue, getImage, kvSet, listIssues, putImage, putIssue } from './lib/db.js';
 import { fmtDate } from './lib/util.js';
 
 const KEEP = 5; // newest issue + the 4 before it
+
+// Keep every picture of the kept issues on the phone, so reading works with no connection.
+async function savePictures(ids) {
+  const issues = (await listIssues()).filter((i) => ids.includes(i.id));
+  const keys = [];
+  for (const i of issues) {
+    keys.push(`${i.id}/cover`);
+    for (const a of i.articles || []) for (const img of a.images || []) if (img.key) keys.push(img.key);
+  }
+  const todo = [];
+  for (const k of keys) if (!(await getImage(k))) todo.push(k);
+  let at = 0;
+  const worker = async () => {
+    while (at < todo.length) {
+      const k = todo[at++];
+      try {
+        const r = await fetch(`/api/img?k=${encodeURIComponent(k)}`);
+        if (r.ok) await putImage(k, await r.blob());
+      } catch {
+        return; // offline: try again next time
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+}
 
 function Lock({ onOpen }) {
   const [code, setCode] = useState('');
@@ -122,9 +147,14 @@ function Shell() {
       const byId = Object.fromEntries((await listIssues()).map((i) => [i.id, i]));
       for (const r of want) {
         const l = byId[r.id];
-        if (!l || l.version !== r.importedAt) await putIssue({ ...(await getRemoteIssue(r.id)), version: r.importedAt });
+        if (!l || l.version !== r.importedAt) {
+          const fresh = await getRemoteIssue(r.id);
+          if (l) await deleteIssue(r.id); // drops its old pictures too
+          await putIssue({ ...fresh, version: r.importedAt });
+        }
       }
       await refresh();
+      await savePictures(want.map((r) => r.id));
     } catch (e) {
       if (e.message === 'LOCKED') setAuth('locked');
     }
