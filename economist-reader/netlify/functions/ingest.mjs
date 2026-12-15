@@ -1,4 +1,4 @@
-import { getStore } from '@netlify/blobs';
+import { issuesStore, slicesStored } from '../lib/store.mjs';
 import { isIngest } from '../lib/auth.mjs';
 import { prepareStep } from '../lib/prepare.mjs';
 
@@ -10,10 +10,20 @@ export const PART = 5 * 1024 * 1024;
 
 export default async (req) => {
   if (!isIngest(req)) return Response.json({ error: 'no' }, { status: 403 });
-  const store = getStore('issues');
+  const store = issuesStore();
   const index = (await store.get('index', { type: 'json' })) || {};
 
-  if (req.method === 'GET') return Response.json({ index, part: PART });
+  if (req.method === 'GET') {
+    // tell the script which slices are already here, counted from the slices themselves
+    for (const i of Object.values(index)) {
+      if (i.complete) i.done = [...Array(i.parts).keys()];
+      else {
+        const { blobs } = await store.list({ prefix: `pdf/${i.fileId}/` });
+        i.done = blobs.map((x) => Number(x.key.split('/').pop()));
+      }
+    }
+    return Response.json({ index, part: PART });
+  }
 
   const b = await req.json().catch(() => null);
   if (!b || !/^[\w-]+$/.test(b.fileId || '') || !b.token) return Response.json({ error: 'bad' }, { status: 400 });
@@ -46,12 +56,12 @@ export default async (req) => {
   const buf = await r.arrayBuffer();
   await store.set(`pdf/${b.fileId}/${part}`, buf);
 
-  const done = new Set(index[b.fileId]?.done || []);
-  done.add(part);
+  const have = await slicesStored(store, b.fileId);
   const date = (String(b.name).match(/\d{4}-\d{2}-\d{2}/) || [''])[0];
-  const complete = done.size === parts;
-  index[b.fileId] = { fileId: b.fileId, name: b.name, date, size, parts, done: [...done], complete };
-  await store.setJSON('index', index);
+  const complete = have >= parts;
+  const fresh = (await store.get('index', { type: 'json' })) || {};
+  fresh[b.fileId] = { ...(fresh[b.fileId] || {}), fileId: b.fileId, name: b.name, date, size, parts, complete };
+  await store.setJSON('index', fresh);
   return Response.json({ ok: true, complete });
 };
 

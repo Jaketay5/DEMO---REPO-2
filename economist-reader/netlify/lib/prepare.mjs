@@ -1,15 +1,16 @@
-import { getStore } from '@netlify/blobs';
+import { issuesStore, slicesStored } from './store.mjs';
 import { parsePdf, renderJobs } from './process.mjs';
 
 // Does as much preparation of one issue as fits in ~40 seconds, and remembers where it got to.
 // Call again until it says done. Text is readable after the first call; pictures follow.
 export async function prepareStep(fileId, budgetMs = 40000) {
   const deadline = Date.now() + budgetMs;
-  const store = getStore('issues');
+  const store = issuesStore();
   let index = (await store.get('index', { type: 'json' })) || {};
   const item = index[fileId];
-  if (!item || !item.complete) return { error: 'not copied yet' };
+  if (!item) return { error: 'unknown issue' };
   if (item.imagesDone) return { done: true, id: item.processed };
+  if (!item.complete && (await slicesStored(store, fileId)) < item.parts) return { error: 'not fully copied yet' };
 
   const parts = [];
   for (let i = 0; i < item.parts; i++) {

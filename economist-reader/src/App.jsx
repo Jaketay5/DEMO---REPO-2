@@ -111,7 +111,7 @@ function Shell() {
   const syncNow = useCallback(async () => {
     setSync({ state: 'checking', msg: '' });
     try {
-      const { issues: remote, preparing, problems } = await listRemote();
+      const { issues: remote, preparing, problems, copying } = await listRemote();
       const have = new Set((await listIssues()).map((i) => i.id));
       for (const r of remote.slice(0, KEEP)) {
         if (have.has(r.id)) continue;
@@ -142,7 +142,7 @@ function Shell() {
         if (shown) await putIssue(await getRemoteIssue(r.id)); // pictures are all in now
       }
       await refresh();
-      setSync({ state: 'done', msg: remote.length ? '' : 'none', preparing: preparing || [], problems: problems || [] });
+      setSync({ state: 'done', msg: remote.length ? '' : 'none', preparing: preparing || [], problems: problems || [], copying: copying || 0 });
     } catch (e) {
       if (e.message === 'LOCKED') setAuth('locked');
       setSync({ state: 'error', msg: e.message });
@@ -182,6 +182,10 @@ function Shell() {
     ) : sync.state === 'done' && sync.preparing && sync.preparing.length ? (
       <div className="sync">
         <div className="sync-ok">Preparing {sync.preparing.length === 1 ? 'a new issue' : `${sync.preparing.length} new issues`}. Pull down to refresh in a few minutes.</div>
+      </div>
+    ) : sync.state === 'done' && sync.copying ? (
+      <div className="sync">
+        <div className="sync-ok">Still copying {sync.copying} issue{sync.copying > 1 ? 's' : ''} from Drive. This finishes on its own within a few hours.</div>
       </div>
     ) : sync.state === 'done' && sync.msg === 'none' && issues && !issues.length ? (
       <div className="sync">

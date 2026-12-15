@@ -1,4 +1,4 @@
-import { getStore } from '@netlify/blobs';
+import { issuesStore, slicesStored } from '../lib/store.mjs';
 import { isAuthed, denied } from '../lib/auth.mjs';
 import { prepareStep } from '../lib/prepare.mjs';
 
@@ -7,7 +7,7 @@ import { prepareStep } from '../lib/prepare.mjs';
 // GET /api/img?k=KEY          -> one picture
 export default async (req) => {
   if (!isAuthed(req)) return denied();
-  const store = getStore('issues');
+  const store = issuesStore();
   const u = new URL(req.url);
 
   if (u.pathname === '/api/img') {
@@ -27,6 +27,15 @@ export default async (req) => {
   }
 
   const index = (await store.get('index', { type: 'json' })) || {};
+  // repair: mark issues whose slices have all arrived (earlier bookkeeping could miss this)
+  let fixed = false;
+  for (const i of Object.values(index)) {
+    if (!i.complete && i.parts && (await slicesStored(store, i.fileId)) >= i.parts) {
+      i.complete = true;
+      fixed = true;
+    }
+  }
+  if (fixed) await store.setJSON('index', index);
   const all = Object.values(index);
   if (req.method === 'POST') {
     // the app helps prepare an issue: one ~40 s step per call
@@ -42,7 +51,8 @@ export default async (req) => {
     .map((i) => ({ fileId: i.fileId, date: i.date, readable: !!i.processed, progress: i.progress || 0 }))
     .sort((a, b) => (a.date < b.date ? 1 : -1));
   const problems = all.filter((i) => i.error).map((i) => ({ date: i.date, error: i.error }));
-  return Response.json({ issues: ready, preparing, problems }, { headers: { 'Cache-Control': 'no-store' } });
+  const copying = all.filter((i) => !i.complete).length;
+  return Response.json({ issues: ready, preparing, problems, copying }, { headers: { 'Cache-Control': 'no-store' } });
 };
 
 export const config = { path: ['/api/library', '/api/img'] };
