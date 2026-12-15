@@ -59,6 +59,25 @@ export default async (req) => {
     await store.setJSON('index', index);
     return Response.json({ ok: true });
   }
+  if (b.action === 'fixup') {
+    // apply the safe text repairs to every stored issue; phones pick up the new copy
+    const { fixArticles } = await import('../../src/parser/fixups.js');
+    const out = {};
+    for (const i of Object.values(index)) {
+      if (!i.processed) continue;
+      const issue = await store.get(`issue/${i.processed}`, { type: 'json' });
+      if (!issue) continue;
+      const before = JSON.stringify(issue.articles);
+      fixArticles(issue.articles);
+      if (JSON.stringify(issue.articles) !== before) {
+        await store.setJSON(`issue/${i.processed}`, issue);
+        i.finishedAt = Date.now();
+        out[i.date] = true;
+      }
+    }
+    await store.setJSON('index', index);
+    return Response.json({ ok: true, changed: out });
+  }
   if (b.action === 'reproof') {
     if (index[b.fileId]) Object.assign(index[b.fileId], { proofed: false, proofUntil: 0 });
     await store.setJSON('index', index);

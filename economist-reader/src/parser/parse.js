@@ -1,3 +1,4 @@
+import { fixArticles } from './fixups.js';
 // Turns an Economist PDF (opened with pdf.js) into structured articles.
 // Works in the browser and in Node (for tests). No rendering happens here:
 // images are returned as page + bounding box, and the UI crops them from a
@@ -441,5 +442,5 @@ function buildArticles(pages) {
       };
     })
     .filter((a) => a.words > 60 || a.images.length);
-  return { cover, articles: clean };
+  return { cover, articles: fixArticles(clean) };
 }

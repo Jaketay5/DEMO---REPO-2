@@ -1,5 +1,6 @@
 // For issues whose pages are pictures (no text inside the PDF): have Claude read each page image.
 import Anthropic from '@anthropic-ai/sdk';
+import { fixArticles } from '../../src/parser/fixups.js';
 
 const MODEL = process.env.VISION_MODEL || 'claude-haiku-5-5';
 
@@ -107,7 +108,7 @@ export function assembleFromPages(pages, id) {
       } else if (b.type === 'caption' && lastPic) lastPic.caption = text;
     });
   }
-  return articles
+  return fixArticles(articles)
     .map((a) => ({ ...a, words: a.paras.filter((x) => typeof x === 'string').join(' ').split(' ').length }))
     .filter((a) => a.words > 60 || a.images.length);
 }
