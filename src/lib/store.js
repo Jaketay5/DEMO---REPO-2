@@ -33,6 +33,8 @@ function defaults() {
     plan: DEFAULT_PLAN.map((d) => ({ ...d, items: d.items.map((i) => ({ ...i })) })),
     sessions: BENCHMARK_SESSIONS.map((x) => ({ ...x })),
     active: null,
+    amraps: [], // finished at-home ab AMRAPs
+    amrapActive: null,
     photos: [], // { id, date, weekKey, bodyweight, note }
     overload: {}, // exId -> technique level when capped
     seen: { photoPromptWeek: null, stallNotified: {}, achievements: [] },

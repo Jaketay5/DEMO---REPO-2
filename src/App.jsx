@@ -10,6 +10,8 @@ import Workout from './screens/Workout.jsx';
 import Plan from './screens/Plan.jsx';
 import Progress from './screens/Progress.jsx';
 import Me from './screens/Me.jsx';
+import Amrap from './screens/Amrap.jsx';
+import { amrapLeft } from './lib/amrap.js';
 import PhotoCheckin from './components/PhotoCheckin.jsx';
 import Intro from './components/Intro.jsx';
 import { Toaster, Confetti, toast, confetti } from './components/ui.jsx';
@@ -27,6 +29,7 @@ export default function App() {
   const [tab, setTab] = useState('today');
   const [sub, setSub] = useState(null);
   const [wOpen, setWOpen] = useState(!!st.active);
+  const [abOpen, setAbOpen] = useState(!!st.amrapActive && !st.active);
   const [photoPrompt, setPhotoPrompt] = useState(false);
   const [intro, setIntro] = useState(() => st.settings.intro !== false);
   const introDay = st.active ? null : nextDay(st);
@@ -100,7 +103,7 @@ export default function App() {
         />
       )}
       <main>
-        {tab === 'today' && <Today openWorkout={() => setWOpen(true)} goto={goto} />}
+        {tab === 'today' && <Today openWorkout={() => setWOpen(true)} openAbs={() => setAbOpen(true)} goto={goto} />}
         {tab === 'plan' && <Plan />}
         {tab === 'progress' && <Progress initialTab={sub} />}
         {tab === 'me' && <Me />}
@@ -113,6 +116,13 @@ export default function App() {
         </button>
       )}
 
+      {st.amrapActive && !abOpen && !(a && !wOpen) && (
+        <button className="resume-bar" onClick={() => setAbOpen(true)}>
+          <span className="row gap-sm"><ChevronUp size={18} /> Resume / Abs AMRAP</span>
+          <span className="metric">{fmtClock(Math.max(0, amrapLeft(st.amrapActive, now)) * 1000)}</span>
+        </button>
+      )}
+
       <nav className="tabs">
         {TABS.map(([k, label, Icon]) => (
           <button key={k} className={tab === k ? 'on' : ''} onClick={() => goto(k)} aria-current={tab === k ? 'page' : undefined}>
@@ -122,6 +132,7 @@ export default function App() {
       </nav>
 
       {wOpen && <Workout onMinimize={() => setWOpen(false)} onDone={() => { setWOpen(false); goto('today'); }} />}
+      {abOpen && <Amrap onMinimize={() => setAbOpen(false)} onDone={() => { setAbOpen(false); goto('today'); }} />}
       {photoPrompt && <PhotoCheckin onClose={() => setPhotoPrompt(false)} />}
       <Toaster />
       <Confetti />

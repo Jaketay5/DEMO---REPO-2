@@ -1,3 +1,4 @@
+import { ABS_AMRAP } from '../data/amrap.js';
 import { DAY, weekStart } from './date.js';
 
 export const e1rm = (w, r) => (r > 0 ? (w > 0 ? w * (1 + r / 30) : r) : 0);
@@ -221,6 +222,11 @@ export function muscleVolume(state, from = weekStart(), to = Infinity) {
       ex.primary.forEach((m) => (vol[m] = (vol[m] || 0) + n));
       ex.secondary.forEach((m) => (vol[m] = (vol[m] || 0) + n * 0.5));
     }
+  }
+  // At-home ab AMRAPs count too: each full round is worth a couple of ab sets.
+  for (const x of state.amraps || []) {
+    if (x.start < from || x.start >= to) continue;
+    for (const [m, n] of Object.entries(ABS_AMRAP.perRound)) vol[m] = (vol[m] || 0) + Math.round(n * x.score * 2) / 2;
   }
   return vol;
 }

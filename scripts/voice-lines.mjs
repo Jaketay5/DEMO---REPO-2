@@ -3,6 +3,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { COMBOS, STRETCHES, POSTURE } from '../src/data/conditioning.js';
 import { DEFAULT_EXERCISES } from '../src/data/exercises.js';
+import { ABS_AMRAP } from '../src/data/amrap.js';
 import { sentences, keyOf, clipFile } from '../src/lib/voicekey.js';
 
 const spoken = (t) => String(t)
@@ -40,6 +41,11 @@ add('point', ' '); add('Set', ' ');
 // Stretch
 [...STRETCHES, ...POSTURE].forEach((s) => { add(s.name); add(s.cue); });
 add('Switch sides.'); add('Stretch done.'); add('Good session.');
+
+// Abs AMRAP
+ABS_AMRAP.moves.forEach((m) => add(`${m.n} ${m.name}`));
+for (let r = 1; r <= 20; r++) add(`Round ${r}`);
+add('Abs AMRAP'); add('Twenty minutes'); add('Five minutes left.'); add('One minute left.'); add('Empty the tank.'); add('Abs done.');
 
 // Misc
 ['Voice coach on.', 'Starting over.', "Let's go.", "Let's work.", 'Voice coach check.', 'Jab, cross, hook.'].forEach((t) => add(t));

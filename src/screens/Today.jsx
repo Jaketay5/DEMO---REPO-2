@@ -11,8 +11,11 @@ import { Ring, Meter } from '../components/ui.jsx';
 import { startWorkout } from '../lib/workout.js';
 import { unlockAudio, speak } from '../lib/feedback.js';
 import { planMinutes } from '../lib/pace.js';
+import { startAmrap, bestAmrap } from '../lib/amrap.js';
+import { ABS_AMRAP } from '../data/amrap.js';
+import { fmtScore } from './Amrap.jsx';
 
-export default function Today({ openWorkout, goto }) {
+export default function Today({ openWorkout, openAbs, goto }) {
   const st = useStore();
   const [dayId, setDayId] = useState(null);
   const [photoOpen, setPhotoOpen] = useState(false);
@@ -38,6 +41,18 @@ export default function Today({ openWorkout, goto }) {
   const estMin = planMinutes(st, day);
   const over = estMin - S.sessionGoalMin;
   const isNext = day.id === nextDay(st).id;
+
+  // Abs AMRAP: a home session for days you don't lift (or any day you want extra).
+  const dayStart = new Date().setHours(0, 0, 0, 0);
+  const liftedToday = fin.some((x) => x.start >= dayStart) || !!st.active;
+  const absToday = (st.amraps || []).filter((x) => x.start >= dayStart).pop();
+  const absWeek = (st.amraps || []).filter((x) => x.start >= ws).length;
+  const absBest = bestAmrap(st);
+  const goAbs = () => {
+    unlockAudio();
+    if (!st.amrapActive) { startAmrap(); const m = ABS_AMRAP.moves[0]; speak(`Abs AMRAP. Twenty minutes. Go! ${m.n} ${m.name}.`); }
+    openAbs();
+  };
 
   const go = () => {
     unlockAudio();
@@ -97,6 +112,20 @@ export default function Today({ openWorkout, goto }) {
           </div>
         </button>
       )}
+
+      <button className={'panel' + (!liftedToday && !absToday ? ' accent' : '')} onClick={goAbs}>
+        <div className="cta-row">
+          <div className="cta-icon"><Flame size={20} /></div>
+          <div className="grow">
+            <div className="h3">{st.amrapActive ? 'Abs AMRAP running' : absToday ? 'Abs done today' : liftedToday ? 'Abs AMRAP at home' : 'Not lifting today? Abs at home'}</div>
+            <div className="small muted" style={{ marginTop: 4 }}>
+              {absToday ? `${fmtScore(absToday.score)}. ` : `${ABS_AMRAP.mins} min, just a mat. `}
+              {absBest ? `Best ${fmtScore(absBest)}. ` : ''}{absWeek ? `${absWeek} this week.` : liftedToday && !absToday ? 'Optional tonight.' : ''}
+            </div>
+          </div>
+          <ChevronRight size={20} color="var(--c-text-2)" />
+        </div>
+      </button>
 
       {stalls.length > 0 && (
         <section className="panel danger">
@@ -196,7 +225,7 @@ export default function Today({ openWorkout, goto }) {
         </section>
       )}
 
-      {!st.active && (
+      {!st.active && !st.amrapActive && (
         <button className="resume-bar start-bar" onClick={go}>
           <span className="start-txt"><b>Start {day.code}</b> / {day.title}</span>
           <ArrowRight size={20} />

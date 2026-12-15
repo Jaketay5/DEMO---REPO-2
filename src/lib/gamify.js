@@ -5,7 +5,8 @@ export const XP = { set: 10, pr: 50, finish: 100, photo: 75, onTime: 50, bagRoun
 
 export function totalXP(state) {
   const fromSessions = finishedSessions(state).reduce((a, s) => a + (s.xp || 0), 0);
-  return fromSessions + state.photos.length * XP.photo;
+  const fromAbs = (state.amraps || []).reduce((a, x) => a + (x.xp || 0), 0);
+  return fromSessions + fromAbs + state.photos.length * XP.photo;
 }
 
 const TITLES = ['Rookie', 'Regular', 'Grinder', 'Iron', 'Steel', 'Titan', 'Beast', 'Olympian', 'Mythic', 'Legend'];

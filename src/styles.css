@@ -425,3 +425,6 @@ input[type='range'].range { padding: 0; min-height: var(--touch); border: 0; bac
 @media (prefers-reduced-motion: reduce) { .intro-light, .intro-grain { display: none; } }
 .seg.big button { min-height: 56px; font-size: 15px; flex: 1; }
 .stretch-setup { gap: var(--s-4); }
+.amrap-big { font: 700 112px / 1 var(--f-metric); color: var(--c-accent); margin-top: var(--s-4); }
+.amrap .phase { gap: var(--s-4); }
+.amrap .call-panel .step-no { font-size: 34px; }
